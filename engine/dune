@@ -13,7 +13,7 @@
  (language c)
  (names llama_stubs)
  (flags
-  (:standard -I/boot/system/develop/headers -Wall)))
+  (:standard -I/boot/system/develop/headers/llama_cpp -Wall)))
 
 (foreign_library
  (archive_name brain_llama)
@@ -22,8 +22,10 @@
  (language c)
  (names no_llama))
 
-; libllama on Haiku, from the llama_cpp package; elsewhere a stand-in that
-; loads nothing, so the rest builds and is tested on any system.
+; libllama on Haiku, linked in from the static libraries of
+; package/ports/llama_cpp, so the program needs no package of llama.cpp's to
+; run; elsewhere a stand-in that loads nothing, so the rest builds and is
+; tested on any system.
 
 (copy_files#
  (enabled_if
@@ -41,7 +43,8 @@
  (action
   (with-stdout-to
    link_flags.sexp
-   (echo "(-lllama)"))))
+   (echo
+    "(-L/boot/system/develop/lib/llama_cpp -lllama -lggml -lggml-cpu -lggml-base -lstdc++)"))))
 
 (rule
  (enabled_if

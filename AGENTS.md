@@ -22,11 +22,15 @@ engine/   a model loaded and answering: llama_stubs.c over libllama, on
 bin/      brain, the command
 test/     tests
 package/  its package's build; sente-os/packages builds it on Haiku
+  ports/llama_cpp/  llama.cpp's static libraries, built first, which the
+                    program is linked with
 ```
 
 ## Rules
 
 - A model runs on this computer, or not at all: nothing sends a person's
   text elsewhere.
+- The package holds all it needs: llama.cpp is linked in, and it requires
+  nothing but the system.
 - libllama is called from one place, `engine/llama_stubs.c`; what takes
   long there lets go of the OCaml runtime.
