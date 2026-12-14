@@ -1,0 +1,83 @@
+module Message = Guitype.Haiku.Message
+
+let signature = "application/x-vnd.sente-brain-server"
+
+(* Each code is four characters, as a BMessage's is. *)
+let ask = "BKas"
+let stop = "BKst"
+let text = "BKtx"
+let done_ = "BKdn"
+let failed = "BKfl"
+
+type request =
+  | Ask of { id : string; messages : Engine.message list }
+  | Stop of string
+
+let role_name : Engine.role -> string = function
+  | System -> "system"
+  | User -> "user"
+  | Assistant -> "assistant"
+
+let role_of_name : string -> Engine.role option = function
+  | "system" -> Some System
+  | "user" -> Some User
+  | "assistant" -> Some Assistant
+  | _ -> None
+
+let of_request = function
+  | Ask { id; messages } ->
+      ( ask,
+        ("id", Message.String id)
+        :: List.map
+             (fun ({ role; text } : Engine.message) ->
+               ( "message",
+                 Message.Message
+                   [ ("role", String (role_name role)); ("text", String text) ]
+               ))
+             messages )
+  | Stop id -> (stop, [ ("id", String id) ])
+
+let string name fields =
+  match Message.find name fields with String s :: _ -> Some s | _ -> None
+
+let message : string * Message.value -> Engine.message option = function
+  | "message", Message fields -> (
+      match
+        (Option.bind (string "role" fields) role_of_name, string "text" fields)
+      with
+      | Some role, Some text -> Some { role; text }
+      | _ -> None)
+  | _ -> None
+
+let to_request ~what fields =
+  match string "id" fields with
+  | None -> None
+  | Some id ->
+      if String.equal what ask then
+        match List.filter_map message fields with
+        | [] -> None
+        | messages -> Some (Ask { id; messages })
+      else if String.equal what stop then Some (Stop id)
+      else None
+
+type answer =
+  | Text of { id : string; text : string }
+  | Done of string
+  | Failed of { id : string; why : string }
+
+let of_answer = function
+  | Text { id; text = t } ->
+      (text, [ ("id", Message.String id); ("text", String t) ])
+  | Done id -> (done_, [ ("id", String id) ])
+  | Failed { id; why } -> (failed, [ ("id", String id); ("why", String why) ])
+
+let to_answer ~what fields =
+  match string "id" fields with
+  | None -> None
+  | Some id ->
+      if String.equal what text then
+        Option.map (fun t -> Text { id; text = t }) (string "text" fields)
+      else if String.equal what done_ then Some (Done id)
+      else if String.equal what failed then
+        Option.map (fun why -> Failed { id; why }) (string "why" fields)
+      else None

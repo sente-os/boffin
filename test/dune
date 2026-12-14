@@ -30,3 +30,8 @@
  (name test_engine)
  (modules test_engine)
  (libraries engine eio eio_main alcotest))
+
+(test
+ (name test_service)
+ (modules test_service)
+ (libraries service engine guitype eio eio.mock mtime alcotest))

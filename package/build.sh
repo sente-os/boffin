@@ -1,9 +1,9 @@
 #!/bin/bash
-NAME=brain VERSION=0.1.0 REVISION=39
+NAME=brain VERSION=0.1.0 REVISION=40
 SUMMARY="The Brain Kit, a language model on this computer"
 DESCRIPTION="Runs a language model on this computer's processor, offline, \
 for Sente's programs. Brain, its window, chats with a model; the command \
-brain answers a question with one."
+brain asks its service, which answers every program."
 LICENSE="MIT" COPYRIGHT="2026 Sente"
 HOMEPAGE="https://getsente.io"
 . "$(dirname "$0")/../lib.sh"
@@ -14,10 +14,16 @@ HOMEPAGE="https://getsente.io"
 # nothing else to run.
 ocaml_libraries
 opam exec -- dune build --profile release bin/brain.exe bin/window.exe \
-	> "$WORK/build.log" 2>&1
+	bin/brain_server.exe > "$WORK/build.log" 2>&1
 mkdir -p "$STAGE$PREFIX/bin"
-cp _build/default/bin/brain.exe "$STAGE$PREFIX/bin/brain"
-chmod 755 "$STAGE$PREFIX/bin/brain"
+for program in brain:Command brain_server:Server; do
+	name=${program%%:*}
+	cp "_build/default/bin/$name.exe" "$STAGE$PREFIX/bin/$name"
+	chmod 755 "$STAGE$PREFIX/bin/$name"
+	rc -o "$WORK/$name.rsrc" "$REPO/packages/brain/${program#*:}.rdef"
+	xres -o "$STAGE$PREFIX/bin/$name" "$WORK/$name.rsrc"
+	mimeset -f "$STAGE$PREFIX/bin/$name"
+done
 
 APP=$STAGE$PREFIX/apps/Brain
 mkdir -p "$(dirname "$APP")"

@@ -1,0 +1,3 @@
+(library
+ (name service)
+ (libraries engine guitype eio mtime))

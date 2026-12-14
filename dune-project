@@ -54,6 +54,8 @@
    (>= 1.2.0))
   (ptime
    (>= 1.1.0))
+  (mtime
+   (>= 2.1.0))
   (alcotest
    (and
     :with-test

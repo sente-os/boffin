@@ -2,7 +2,12 @@
  (name brain)
  (public_name brain)
  (modules brain)
- (libraries engine eio_main))
+ (libraries service guitype eio_main))
+
+(executable
+ (name brain_server)
+ (modules brain_server)
+ (libraries service engine models guitype eio eio_main))
 
 (executable
  (name window)

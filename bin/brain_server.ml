@@ -1,0 +1,104 @@
+(* The Brain Kit's service: a program without a window that others send
+   their questions to, as Haiku's servers are, answered one at a time by the
+   one model, which is loaded for the first and unloaded once idle. A program
+   that sends to it starts it. *)
+
+module App = Guitype.App
+module Program = Guitype.Program
+module Protocol = Service.Protocol
+module Worker = Service.Worker
+
+(* The model the service answers with, and whether it thinks first: the
+   smallest of the catalogue's on this computer, or the first other in the
+   folder. Programs never choose one. *)
+let chosen ~folder =
+  let installed = Models.installed folder in
+  match
+    List.find_opt
+      (fun (m : Models.t) -> List.exists (String.equal m.file) installed)
+      Models.catalogue
+  with
+  | Some m -> Some (m.file, m.thinks)
+  | None -> (
+      match installed with file :: _ -> Some (file, false) | [] -> None)
+
+(* A program asks for an answer, not for the model's thinking, which would
+   only keep it waiting. *)
+let without_thinking : Engine.message list -> Engine.message list = function
+  | { role = System; text } :: rest ->
+      { role = System; text = text ^ "\n\n/no_think" } :: rest
+  | messages -> { role = System; text = "/no_think" } :: messages
+
+let engine ~folder : (Engine.t * bool) Worker.engine =
+  {
+    load =
+      (fun () ->
+        match chosen ~folder with
+        | None -> Error "No model is installed: choose one in Brain."
+        | Some (file, thinks) ->
+            Result.map
+              (fun model -> (model, thinks))
+              (Result.map_error Engine.error_to_string
+                 (Engine.load (Filename.concat folder file))));
+    respond =
+      (fun (model, thinks) messages ~on_text ->
+        let answer = Service.Answer.create () in
+        Result.map_error Engine.error_to_string
+          (Engine.respond model
+             (if thinks then without_thinking messages else messages)
+             ~on_text:(fun text ->
+               match Service.Answer.add answer text with
+               | "" -> ()
+               | added -> on_text added)));
+    unload = (fun (model, _) -> Engine.unload model);
+  }
+
+(* Answers each request with its text, then its end; a program gone while
+   its answer is written stops it. A request is named by the program's
+   signature and its own id for it. *)
+let serve worker sender ~what fields =
+  let key id = Program.signature sender ^ "\n" ^ id in
+  let send answer =
+    let what, fields = Protocol.of_answer answer in
+    Program.reply sender ~what fields
+  in
+  match Protocol.to_request ~what fields with
+  | None -> ()
+  | Some (Stop id) -> Worker.stop worker ~key:(key id)
+  | Some (Ask { id; messages }) ->
+      Worker.ask worker ~key:(key id) messages
+        ~on_text:(fun text ->
+          match send (Text { id; text }) with
+          | Ok () -> ()
+          | Error (`Undelivered _) -> Worker.stop worker ~key:(key id))
+        ~on_end:(fun result ->
+          match
+            send
+              (match result with
+              | Ok () -> Done id
+              | Error why -> Failed { id; why })
+          with
+          (* A program gone before its answer ended has nothing to tell. *)
+          | Ok () | Error (`Undelivered _) -> ())
+
+let () =
+  let home = Option.value (Sys.getenv_opt "HOME") ~default:"/boot/home" in
+  let folder = Filename.concat home "config/non-packaged/data/Brain/models" in
+  Eio_main.run @@ fun env ->
+  Eio.Switch.run @@ fun sw ->
+  let worker =
+    Worker.start ~sw ~mono_clock:(Eio.Stdenv.mono_clock env) (engine ~folder)
+  in
+  App.main ~id:Protocol.signature
+    ~about:
+      {
+        name = "Brain server";
+        version = "0.1.0";
+        description =
+          "Answers Sente's programs with a language model that runs on this \
+           computer, offline.";
+        maker = "Sente";
+        since = 2026;
+      } (fun () ->
+      App.on_quit App.quit;
+      Program.on_message (serve worker))
