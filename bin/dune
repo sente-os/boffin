@@ -1,4 +1,21 @@
 (executable
  (name brain)
  (public_name brain)
+ (modules brain)
  (libraries engine eio_main))
+
+(executable
+ (name window)
+ (modules window)
+ (libraries
+  engine
+  chats
+  models
+  prose
+  guitype
+  eio
+  eio_main
+  ptime
+  ptime.clock.os)
+ (preprocess
+  (pps ppx_guitype)))

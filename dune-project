@@ -14,6 +14,19 @@
 (source
  (github sente-os/brain))
 
+; Brain's window is written in mlx, OCaml with tags (opam's mlx), which
+; ppx_guitype turns into calls on guitype's components.
+
+(dialect
+ (name mlx)
+ (implementation
+  (extension mlx)
+  (merlin_reader mlx)
+  (format
+   (run ocamlformat-mlx --impl %{input-file}))
+  (preprocess
+   (run mlx-pp %{input-file}))))
+
 (package
  (name brain)
  (allow_empty)
@@ -25,6 +38,22 @@
    (>= 1.5))
   (eio_main
    (>= 1.5))
+  (guitype
+   (and
+    (>= 0.5.0)
+    (< 0.6.0)))
+  (ppx_guitype
+   (and
+    (>= 0.5.0)
+    (< 0.6.0)))
+  (mlx
+   (>= 0.12))
+  (cmarkit
+   (>= 0.3.0))
+  (digestif
+   (>= 1.2.0))
+  (ptime
+   (>= 1.1.0))
   (alcotest
    (and
     :with-test
@@ -41,10 +70,18 @@
    (and
     :with-dev-setup
     (>= 1.25.0)))
+  (ocamlmerlin-mlx
+   (and
+    :with-dev-setup
+    (>= 0.12)))
   (ocamlformat
    (and
     :with-dev-setup
     (= 0.29.0)))
+  (ocamlformat-mlx
+   (and
+    :with-dev-setup
+    (= 0.29.0.1)))
   (hypha-litany
    (and
     :with-dev-setup

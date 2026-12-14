@@ -17,9 +17,14 @@ is built, Haiku, with `BRAIN_TEST_MODEL` naming a GGUF file.
 ## Layout
 
 ```
+chats/    conversations kept between runs, one flattened message each,
+          in ~/config/settings/Brain/Chats
+models/   the models offered, each a GGUF file on Hugging Face with its
+          SHA-256, and those in ~/config/non-packaged/data/Brain/models
 engine/   a model loaded and answering: llama_stubs.c over libllama, on
           Haiku; elsewhere/ a stand-in that loads nothing
-bin/      brain, the command
+bin/      brain, the command; window.mlx, Brain, the window that chats
+          with a model, on guitype
 test/     tests
 package/  its package's build; sente-os/packages builds it on Haiku
   ports/llama_cpp/  llama.cpp's static libraries, built first, which the
@@ -29,7 +34,10 @@ package/  its package's build; sente-os/packages builds it on Haiku
 ## Rules
 
 - A model runs on this computer, or not at all: nothing sends a person's
-  text elsewhere.
+  text elsewhere. Downloading a model is the only time Brain goes online.
+- A model downloaded is kept only if its SHA-256 is the catalogue's: a new
+  one in `models/models.ml` comes with its size and hash, read from Hugging
+  Face's API.
 - The package holds all it needs: llama.cpp is linked in, and it requires
   nothing but the system.
 - libllama is called from one place, `engine/llama_stubs.c`; what takes

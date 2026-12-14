@@ -18,6 +18,7 @@ let error_to_string (`Model failure) =
   | Decoding status -> Printf.sprintf "llama.cpp failed, with status %d." status
 
 module Utf8 = Utf8
+module Reply = Reply
 
 type t = { mutable model : Llama.t option }
 

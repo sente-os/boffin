@@ -19,6 +19,7 @@ val error_to_string : error -> string
 (** The error, in a sentence. *)
 
 module Utf8 : module type of Utf8
+module Reply : module type of Reply
 
 type t
 

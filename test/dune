@@ -1,4 +1,24 @@
 (test
+ (name test_models)
+ (modules test_models)
+ (libraries models alcotest))
+
+(test
+ (name test_prose)
+ (modules test_prose)
+ (libraries prose alcotest))
+
+(test
+ (name test_chats)
+ (modules test_chats)
+ (libraries chats ptime alcotest))
+
+(test
+ (name test_reply)
+ (modules test_reply)
+ (libraries engine alcotest))
+
+(test
  (name test_utf8)
  (modules test_utf8)
  (libraries engine alcotest qcheck-core qcheck-alcotest))

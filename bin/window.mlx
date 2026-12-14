@@ -1,0 +1,1244 @@
+open Guitype
+module R = Reactive
+
+type line = { id : int; speaker : Chats.speaker; text : string }
+
+(* What the window is doing: waiting for a question, loading the model, or
+   writing an answer, which Stop ends. *)
+type state = Idle | Loading | Writing
+
+let conversation lines question =
+  List.filter_map
+    (fun (line : line) ->
+      match line.speaker with
+      | Person -> Some { Engine.role = User; text = line.text }
+      | Model when String.length line.text > 0 ->
+          Some { Engine.role = Assistant; text = line.text }
+      | Model -> None)
+    lines
+  @ [ { Engine.role = User; text = question } ]
+
+(* A block's kind: while an answer streams in, a block keeps its views until
+   its kind changes. *)
+type kind = Words | Title | Point | Listing | Line
+
+let kind : Prose.block -> kind = function
+  | Paragraph _ -> Words
+  | Heading _ -> Title
+  | Item _ -> Point
+  | Code _ -> Listing
+  | Rule -> Line
+
+let key (place, block) =
+  Int.to_string place
+  ^
+  match kind block with
+  | Words -> "p"
+  | Title -> "h"
+  | Point -> "i"
+  | Listing -> "c"
+  | Line -> "r"
+
+let spans ?(size = Paragraph.Body) ?(tone = Paragraph.Text) ?(bold = false)
+    (runs : Prose.run list) =
+  List.rev
+    (snd
+       (List.fold_left
+          (fun (at, spans) (run : Prose.run) ->
+            let upto = at + String.length run.text in
+            ( upto,
+              {
+                Paragraph.from = at;
+                upto;
+                size;
+                bold = bold || run.style.bold;
+                italic = run.style.italic;
+                fixed = run.style.code;
+                tone;
+              }
+              :: spans ))
+          (0, []) runs))
+
+let runs : Prose.block -> Prose.run list = function
+  | Paragraph runs | Heading (_, runs) | Item { runs; _ } -> runs
+  | Code text ->
+      [ { style = { bold = false; italic = false; code = true }; text } ]
+  | Rule -> []
+
+let code_box { Drawing.width; height; em; _ } =
+  [
+    Drawing.fill
+      (Mixed (Document, Panel_text, 0.05))
+      (Drawing.rounded ~radius:(em /. 2.)
+         { left = 0.; top = 0.; right = width; bottom = height });
+  ]
+
+let block_view (block : Prose.block R.accessor) =
+  let text () = Prose.text (runs (R.get block)) in
+  <Match value=(kind (R.get block))>
+    (function
+    | Words ->
+        <Paragraph spans=(spans (runs (R.get block)))>(text ())</Paragraph>
+    | Title ->
+        <Paragraph
+          spans=(spans
+                   ~size:
+                     (match R.get block with
+                     | Heading (level, _) when level <= 2 -> Paragraph.Heading
+                     | _ -> Body)
+                   ~bold:true
+                   (runs (R.get block)))>
+          (text ())
+        </Paragraph>
+    | Point ->
+        let depth, mark =
+          match R.get block with
+          | Item { depth; mark; _ } -> (depth, mark)
+          | _ -> (0, "")
+        in
+        <Row spacing=Small>
+          <Frame
+            width=(Exactly (1.6 *. Float.of_int (depth + 1)))
+            align=Right
+            valign=Top>
+            <Label>mark</Label>
+          </Frame>
+          <Paragraph spans=(spans (runs (R.get block)))>(text ())</Paragraph>
+        </Row>
+    | Listing ->
+        <Backdrop draw=code_box>
+          <Column margin=Small>
+            <Paragraph spans=(spans (runs (R.get block)))>(text ())</Paragraph>
+          </Column>
+        </Backdrop>
+    | Line -> <Separator />)
+  </Match>
+
+let answer (text : unit -> string) =
+  let blocks =
+    R.create_memo (fun () ->
+        List.mapi (fun place block -> (place, block)) (Prose.blocks (text ())))
+  in
+  <For spacing=Default key each=(R.get blocks)>
+    (fun item -> block_view (R.create_memo (fun () -> snd (R.get item))))
+  </For>
+
+let styled ?(bold = false) ?(tone = Paragraph.Text) text =
+  [
+    {
+      Paragraph.from = 0;
+      upto = String.length text;
+      size = Body;
+      bold;
+      italic = false;
+      fixed = false;
+      tone;
+    };
+  ]
+
+let muted text = styled ~tone:Muted text
+
+(* The composer's model picker: the model's name and a chevron, flat, as chat
+   apps have it, lit while the pointer is over it. *)
+let picker ~name ~enabled ~on_press () =
+  let hovered, set_hovered = R.create_signal false in
+  let em () = Drawing.font_size () in
+  let width () =
+    (Drawing.text_width ~bold:true ~size:(em ()) (name ()) /. em ()) +. 2.4
+  in
+  let draw { Drawing.width; height; em; _ } =
+    let whole =
+      { Drawing.left = 0.; top = 0.; right = width; bottom = height }
+    in
+    let ink =
+      if enabled () then Drawing.Document_text
+      else Mixed (Document, Document_text, 0.4)
+    in
+    let mid = height /. 2. and right = width -. (0.7 *. em) in
+    (if R.get hovered && enabled () then
+       [
+         Drawing.fill
+           (Mixed (Document, Document_text, 0.07))
+           (Drawing.rounded ~radius:(height /. 2.) whole);
+       ]
+     else [])
+    @ [
+        Drawing.text ~bold:true ink ~size:em
+          { x = 0.6 *. em; y = mid }
+          (name ());
+        Drawing.stroke ~ends:Round ink ~width:(0.11 *. em)
+          [
+            Move_to { x = right -. (0.3 *. em); y = mid -. (0.15 *. em) };
+            Line_to { x = right; y = mid +. (0.15 *. em) };
+            Line_to { x = right +. (0.3 *. em); y = mid -. (0.15 *. em) };
+          ];
+        Drawing.area whole ();
+      ]
+  in
+  <Canvas
+    width=(width ())
+    height=(fun _ -> 2.)
+    grows=Canvas.Fixed
+    draw
+    enabled=(enabled ())
+    on_press
+    on_hover=(fun over -> R.set set_hovered (Option.is_some over))
+  />
+
+(* Send, a round button with an arrow up, or Stop, with a square, while an
+   answer is written. *)
+type round = Send_it | Stop_it
+
+let round_button ~shown ~enabled ~on_press () =
+  let draw { Drawing.width; height; em; _ } =
+    let r = Float.min width height /. 2. in
+    let c = { Drawing.x = width /. 2.; y = height /. 2. } in
+    let fill =
+      if enabled () then Drawing.Highlight
+      else Mixed (Document, Document_text, 0.15)
+    in
+    let ink = Drawing.Contrast fill in
+    Drawing.fill fill (Drawing.circle c ~radius:r)
+    ::
+    (match shown () with
+    | Send_it ->
+        let a = 0.36 *. em in
+        [
+          Drawing.stroke ~ends:Round ink ~width:(0.13 *. em)
+            [
+              Move_to { x = c.x; y = c.y +. a };
+              Line_to { x = c.x; y = c.y -. a };
+            ];
+          Drawing.stroke ~ends:Round ink ~width:(0.13 *. em)
+            [
+              Move_to { x = c.x -. a; y = c.y };
+              Line_to { x = c.x; y = c.y -. a };
+              Line_to { x = c.x +. a; y = c.y };
+            ];
+        ]
+    | Stop_it ->
+        let a = 0.26 *. em in
+        [
+          Drawing.fill ink
+            (Drawing.rounded ~radius:(0.08 *. em)
+               {
+                 left = c.x -. a;
+                 top = c.y -. a;
+                 right = c.x +. a;
+                 bottom = c.y +. a;
+               });
+        ])
+    @ [
+        Drawing.area
+          { left = 0.; top = 0.; right = width; bottom = height }
+          (shown ());
+      ]
+  in
+  <Canvas
+    width=2.
+    height=(fun _ -> 2.)
+    grows=Canvas.Fixed
+    draw
+    enabled=(enabled ())
+    on_press
+  />
+
+(* New chat, a pencil on a page, flat as the picker is, lit while the
+   pointer is over it. *)
+let compose_button ~enabled ~on_press () =
+  let hovered, set_hovered = R.create_signal false in
+  let draw { Drawing.width; height; em; _ } =
+    let r = height /. 2. in
+    let c = { Drawing.x = width -. r; y = r } in
+    let ink =
+      if enabled () then Drawing.Document_text
+      else Mixed (Document, Document_text, 0.4)
+    in
+    let s = 0.44 *. em and line = 0.12 *. em in
+    (if R.get hovered && enabled () then
+       [
+         Drawing.fill
+           (Mixed (Document, Document_text, 0.07))
+           (Drawing.circle c ~radius:r);
+       ]
+     else [])
+    @ [
+        Drawing.stroke ~ends:Round ink ~width:line
+          [
+            Move_to { x = c.x -. (0.1 *. em); y = c.y -. s };
+            Line_to { x = c.x -. s; y = c.y -. s };
+            Line_to { x = c.x -. s; y = c.y +. s };
+            Line_to { x = c.x +. s; y = c.y +. s };
+            Line_to { x = c.x +. s; y = c.y +. (0.1 *. em) };
+          ];
+        Drawing.stroke ~ends:Round ink ~width:(1.4 *. line)
+          [
+            Move_to { x = c.x -. (0.08 *. em); y = c.y +. (0.08 *. em) };
+            Line_to { x = c.x +. s +. (0.1 *. em); y = c.y -. s -. (0.1 *. em) };
+          ];
+        Drawing.area { left = 0.; top = 0.; right = width; bottom = height } ();
+      ]
+  in
+  <Canvas
+    width=2.
+    height=(fun _ -> 2.)
+    grows=Canvas.Fixed
+    draw
+    enabled=(enabled ())
+    on_press
+    on_hover=(fun over -> R.set set_hovered (Option.is_some over))
+  />
+
+(* A model being downloaded: the bytes fetched so far. *)
+type fetch = { fetched : int }
+
+(* A page of Brain's settings: what every model is told, the models to
+   install, or an installed model's own. *)
+type page = Instructions_page | Models_page | Model_page of string
+
+(* A model's card: one in the catalogue, or a file put in the folder by
+   hand. *)
+type card = { file : string; model : Models.t option }
+
+let default_instructions =
+  "You are Brain, an assistant that runs offline on this computer, which runs \
+   Haiku, an operating system. Answer plainly and briefly."
+
+(* What a model is told before the chat: the person's instructions, the
+   day, which it cannot know, and, for a model that thinks first, not to when
+   its settings say so. *)
+let instructions_for ~instructions ~today ~no_think =
+  let parts =
+    (match String.trim instructions with "" -> [] | text -> [ text ])
+    @ [ "Today is " ^ today ^ "." ]
+    @ if no_think then [ "/no_think" ] else []
+  in
+  [ { Engine.role = System; text = String.concat "\n\n" parts } ]
+
+let context_name tokens =
+  let thousands = tokens / 1000 and rest = tokens mod 1000 in
+  Printf.sprintf "%d,%03d tokens" thousands rest
+
+(* The models being downloaded, and how one is begun. *)
+type downloads = {
+  fetch_of : string -> fetch option;
+  download : Models.t -> unit;
+}
+
+let downloads ~sw ~clock ~folder ~refresh ~on_failure =
+  let fetching, set_fetching = R.create_signal [] in
+  let fetch_of file = List.assoc_opt file (R.get fetching) in
+  let download (m : Models.t) =
+    if Option.is_none (R.untrack (fun () -> fetch_of m.file)) then begin
+      R.update set_fetching (fun all -> (m.file, { fetched = 0 }) :: all);
+      Eio.Fiber.fork ~sw (fun () ->
+          let on_progress fetched =
+            R.update set_fetching
+              (List.map (fun (f, fetch) ->
+                   if String.equal f m.file then (f, { fetched }) else (f, fetch)))
+          in
+          let result = Models.install ~clock ~folder ~on_progress m in
+          R.update set_fetching
+            (List.filter (fun (f, _) -> not (String.equal f m.file)));
+          refresh ();
+          match result with
+          | Error e ->
+              on_failure
+                (m.name ^ " was not downloaded: " ^ Models.error_to_string e
+               ^ ".")
+          | Ok () -> ())
+    end
+  in
+  { fetch_of; download }
+
+(* Brain's settings, laid out as Games' are: the pages on the left, and on the
+   right the models as Bento's cards, or what the model is told. *)
+let settings_window ~sw ~folder ~icon ~installed ~refresh ~downloads ~note
+    ~set_note ~chosen ~choose ~instructions ~set_instructions ~tunings
+    ~set_tunings ~page ~set_page ~shown ~set_shown () =
+  let { fetch_of; download } = downloads in
+  let remove file =
+    if
+      Dialog.alert ~kind:Warning
+        ~text:
+          ("Remove \u{201c}" ^ Models.name_of_file file
+         ^ "\u{201d} from this computer? It can be downloaded again.")
+        ~buttons:[ ("Cancel", false); ("Remove", true) ]
+        ()
+    then (
+      (match Models.remove ~folder file with
+      | Ok () -> (
+          match R.untrack (fun () -> R.get page) with
+          | Model_page shown when String.equal shown file ->
+              R.set set_page Models_page
+          | Model_page _ | Models_page | Instructions_page -> ())
+      | Error e -> R.set set_note (Models.error_to_string e));
+      refresh ())
+  in
+  let of_file file =
+    List.find_opt
+      (fun (m : Models.t) -> String.equal m.file file)
+      Models.catalogue
+  in
+  let here () =
+    List.map (fun file -> { file; model = of_file file }) (installed ())
+  in
+  let offered () =
+    List.filter_map
+      (fun (m : Models.t) ->
+        if List.mem m.file (installed ()) then None
+        else Some { file = m.file; model = Some m })
+      Models.catalogue
+  in
+  let size card =
+    match card.model with Some m -> Models.size m.bytes | None -> ""
+  in
+  let status card =
+    match (fetch_of card.file, card.model) with
+    | Some { fetched; _ }, Some m ->
+        Models.size fetched ^ " of " ^ Models.size m.bytes
+    | Some _, None -> "Downloading"
+    | None, _ when List.mem card.file (installed ()) ->
+        if Option.equal String.equal (Some card.file) (chosen ()) then "In use"
+        else "Installed"
+    | None, _ -> size card
+  in
+  let tile card =
+    let card () = R.get card in
+    let here () = List.mem (card ()).file (installed ()) in
+    <Tile
+      icon=(Icon.File icon)
+      on_click=(fun () ->
+                 if here () then R.set set_page (Model_page (card ()).file))>
+      <Tile.Name>
+        (match (card ()).model with
+        | Some m -> m.name
+        | None -> Models.name_of_file (card ()).file)
+      </Tile.Name>
+      <Tile.Text>
+        (match (card ()).model with
+        | Some m -> m.about
+        | None -> "Put in the models folder by hand.")
+      </Tile.Text>
+      <Row>
+        <Tile.Text>(status (card ()))</Tile.Text>
+        <Show when_=(here () || Option.is_some (card ()).model)>
+          (fun () ->
+            <Icon_button
+              sign=(if here () then Icon_button.Uninstall else Install)
+              progress=(match (fetch_of (card ()).file, (card ()).model) with
+                       | Some { fetched; _ }, Some m ->
+                           Filled (Float.of_int fetched /. Float.of_int m.bytes)
+                       | Some _, None -> Turning 0.
+                       | None, _ -> Ready)
+              tip=((if here () then "Remove " else "Download ")
+                  ^ Models.name_of_file (card ()).file)
+              on_click=(fun () ->
+                         match (here (), (card ()).model) with
+                         | true, _ ->
+                             Eio.Fiber.fork ~sw (fun () ->
+                                 remove (card ()).file)
+                         | false, Some m -> download m
+                         | false, None -> ())
+            />)
+        </Show>
+      </Row>
+    </Tile>
+  in
+  let key card = card.file in
+  (* The settings as they were when the window opened, which Revert puts
+     back, as Haiku's preferences do. *)
+  let opened_instructions = ref (R.untrack instructions) in
+  let opened_tunings = ref (R.untrack (fun () -> R.get tunings)) in
+  let instructions_view () =
+    let draft, set_draft =
+      R.create_signal
+        (let text = R.untrack instructions in
+         let at = String.length text in
+         { Text_area.text; from = at; upto = at })
+    in
+    let keep text =
+      match set_instructions text with
+      | Ok () -> ()
+      | Error e -> R.set set_note (Setting.error_to_string e)
+    in
+    let put text =
+      R.set set_draft { Text_area.text; from = 0; upto = 0 };
+      keep text
+    in
+    <Column margin=Window_spacing spacing=Default>
+      <Heading>"Instructions"</Heading>
+      <Label truncate=true>
+        "Every model is told this before each chat, with today\u{2019}s date."
+      </Label>
+      <Frame width=Fill height=Fill>
+        <Text_area
+          field=true
+          lines=8
+          value=(R.get draft)
+          on_change=(fun value ->
+                        R.set set_draft value;
+                        keep value.text)
+        />
+      </Frame>
+      <Row>
+        <Button
+          enabled=(not (String.equal (R.get draft).text default_instructions))
+          on_click=(fun () -> put default_instructions)>
+          "Defaults"
+        </Button>
+        <Button
+          enabled=(not (String.equal (R.get draft).text !opened_instructions))
+          on_click=(fun () -> put !opened_instructions)>
+          "Revert"
+        </Button>
+        <Glue />
+      </Row>
+    </Column>
+  in
+  let model_view file =
+    let m = Models.of_file file in
+    let name = Models.name_of_file file in
+    let tuning () = Models.tuning (R.get tunings) file in
+    let tune change =
+      let next = change (R.untrack tuning) in
+      let others =
+        List.filter
+          (fun (f, _) -> not (String.equal f file))
+          (R.untrack (fun () -> R.get tunings))
+      in
+      match set_tunings ((file, next) :: others) with
+      | Ok () -> ()
+      | Error e -> R.set set_note (Setting.error_to_string e)
+    in
+    let in_use () = Option.equal String.equal (Some file) (chosen ()) in
+    let opened = Models.tuning !opened_tunings file in
+    <Column spacing=No_spacing>
+      <Scroll document=false margin=No_spacing border=false>
+        <Column margin=Window_spacing spacing=(Ems 1.)>
+          <Row spacing=Default>
+            <Icon size=48. source=(File icon) />
+            <Column spacing=No_spacing>
+              <Title>name</Title>
+              <Label>
+                (String.concat ", "
+                   ((match m with
+                      | Some m -> [ Models.size m.bytes ]
+                      | None -> [])
+                   @ [ (if in_use () then "in use" else "installed") ]))
+              </Label>
+            </Column>
+            <Glue />
+          </Row>
+          <Row>
+            <Label truncate=true>
+              (match m with
+              | Some m -> m.about
+              | None -> "Put in the models folder by hand.")
+            </Label>
+            <Glue />
+            <Button enabled=(not (in_use ())) on_click=(fun () -> choose file)>
+              "Use in chats"
+            </Button>
+            <Button
+              on_click=(fun () -> Eio.Fiber.fork ~sw (fun () -> remove file))>
+              "Remove\u{2026}"
+            </Button>
+          </Row>
+          <Separator />
+          <Heading>"Answers"</Heading>
+          <Row>
+            <Form>
+              <Form.Field label="Temperature:">
+                <Row spacing=Small>
+                  <Label fill=false>"Precise"</Label>
+                  <Slider
+                    value=((tuning ()).temperature /. 1.5)
+                    on_change=(fun v ->
+                                  let temperature =
+                                    Float.round (v *. 1.5 *. 20.) /. 20.
+                                  in
+                                  if
+                                    temperature
+                                    <> (R.untrack tuning).temperature
+                                  then tune (fun t -> { t with temperature }))
+                  />
+                  <Label fill=false>"Creative"</Label>
+                  <Frame width=(Exactly 2.5) align=Right>
+                    <Label fill=false>
+                      (Printf.sprintf "%.2f" (tuning ()).temperature)
+                    </Label>
+                  </Frame>
+                </Row>
+              </Form.Field>
+              <Form.Field label="Context:">
+                <Row>
+                  <Choice
+                    choices=(List.map
+                               (fun tokens -> (context_name tokens, tokens))
+                               Models.contexts)
+                    chosen=(fun tokens -> tokens = (tuning ()).context)
+                    on_choose=(fun context ->
+                                tune (fun t -> { t with context }))
+                  />
+                  <Glue />
+                </Row>
+              </Form.Field>
+            </Form>
+            <Glue />
+          </Row>
+          <Label truncate=true>
+            "How much of a chat the model reads: more needs more memory."
+          </Label>
+          <Show when_=(match m with Some m -> m.thinks | None -> false)>
+            (fun () ->
+              <Row>
+                <Checkbox
+                  checked=(tuning ()).thinking
+                  on_toggle=(fun thinking ->
+                                tune (fun t -> { t with thinking }))>
+                  "Think before answering: better answers, given later"
+                </Checkbox>
+                <Glue />
+              </Row>)
+          </Show>
+        </Column>
+      </Scroll>
+      <Row margin=Window_spacing>
+        <Button
+          enabled=(tuning () <> Models.default_tuning)
+          on_click=(fun () -> tune (fun _ -> Models.default_tuning))>
+          "Defaults"
+        </Button>
+        <Button
+          enabled=(tuning () <> opened)
+          on_click=(fun () -> tune (fun _ -> opened))>
+          "Revert"
+        </Button>
+        <Glue />
+      </Row>
+    </Column>
+  in
+  let close () = R.set set_shown false in
+  Window.while_ shown (fun () ->
+      opened_instructions := R.untrack instructions;
+      opened_tunings := R.untrack (fun () -> R.get tunings);
+      <Window
+        title="Brain settings"
+        size=(60., 36.)
+        margin=No_spacing
+        shortcuts=[ (Key.Escape, close) ]
+        on_close=close>
+        <Row spacing=No_spacing>
+          <Sidebar
+            lines=([
+                     Sidebar.Entry
+                       {
+                         icon = Type "text/plain";
+                         text = "Instructions";
+                         value = Instructions_page;
+                       };
+                     Sidebar.Entry
+                       {
+                         icon = Type "application/x-vnd.haiku-package";
+                         text = "Models";
+                         value = Models_page;
+                       };
+                   ]
+                  @
+                  match installed () with
+                  | [] -> []
+                  | files ->
+                      Sidebar.Heading "On this computer"
+                      :: List.map
+                           (fun file ->
+                             Sidebar.Entry
+                               {
+                                 icon = File icon;
+                                 text = Models.name_of_file file;
+                                 value = Model_page file;
+                               })
+                           files)
+            selected=(fun p -> p = R.get page)
+            on_select=(R.set set_page)
+          />
+          <Separator />
+          <Match value=(R.get page)>
+            (function
+            | Instructions_page -> instructions_view ()
+            | Model_page file -> model_view file
+            | Models_page ->
+                <Scroll document=false margin=No_spacing border=false>
+                  <Column margin=Window_spacing spacing=(Ems 1.)>
+                    <Paragraph>
+                      "Brain runs a model on this computer, offline. A bigger \
+                       model answers better, and more slowly."
+                    </Paragraph>
+                    <Show when_=(String.length (R.get note) > 0)>
+                      (fun () -> <Paragraph>(R.get note)</Paragraph>)
+                    </Show>
+                    <Show when_=(not (List.is_empty (here ())))>
+                      (fun () ->
+                        <Column spacing=(Ems 1.)>
+                          <Heading>"On this computer"</Heading>
+                          <For layout=(Grid 18.) key each=(here ())>tile</For>
+                        </Column>)
+                    </Show>
+                    <Show when_=(not (List.is_empty (offered ())))>
+                      (fun () ->
+                        <Column spacing=(Ems 1.)>
+                          <Heading>"To download"</Heading>
+                          <For layout=(Grid 18.) key each=(offered ())>
+                            tile
+                          </For>
+                        </Column>)
+                    </Show>
+                  </Column>
+                </Scroll>)
+          </Match>
+        </Row>
+      </Window>)
+
+let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
+  let installed, set_installed = R.create_signal (Models.installed folder) in
+  let files () = R.get installed in
+  let chosen, set_chosen = R.create_signal (List.nth_opt (files ()) 0) in
+  let settings_shown, set_settings_shown = R.create_signal false in
+  let page, set_page = R.create_signal Models_page in
+  let instructions, set_instructions =
+    Setting.text "Instructions" ~default:default_instructions
+  in
+  let tunings, set_tunings =
+    Setting.value "Models" ~default:[]
+      ~of_string:(fun text -> Some (Models.tunings_of_string text))
+      ~to_string:Models.tunings_to_string
+  in
+  let settings () =
+    if R.untrack (fun () -> R.get settings_shown) then
+      Window.to_front settings_shown
+    else R.set set_settings_shown true
+  in
+  let manage () =
+    R.set set_page Models_page;
+    settings ()
+  in
+  let refresh () =
+    let now_installed = Models.installed folder in
+    R.batch (fun () ->
+        R.set set_installed now_installed;
+        match R.untrack (fun () -> R.get chosen) with
+        | Some file when List.mem file now_installed -> ()
+        | Some _ | None -> R.set set_chosen (List.nth_opt now_installed 0))
+  in
+  let lines, set_lines = R.create_signal [] in
+  let chats, set_chats = R.create_signal (Chats.read_all chats_folder) in
+  let current, set_current = R.create_signal None in
+  let empty = { Text_area.text = ""; from = 0; upto = 0 } in
+  let draft, set_draft = R.create_signal empty in
+  let state, set_state = R.create_signal Idle in
+  let note, set_note = R.create_signal "" in
+  let settings_note, set_settings_note = R.create_signal "" in
+  let downloads =
+    downloads ~sw ~clock ~folder ~refresh ~on_failure:(fun why ->
+        R.set set_note why;
+        R.set set_settings_note why)
+  in
+  let show_thinking, set_show_thinking = R.create_signal false in
+  let loaded = ref None in
+  let stop = ref None in
+  let last_id = ref 0 in
+  let add speaker text =
+    incr last_id;
+    let id = !last_id in
+    R.update set_lines (fun lines -> lines @ [ { id; speaker; text } ]);
+    id
+  in
+  let append id text =
+    R.update set_lines
+      (List.map (fun (line : line) ->
+           if line.id = id then { line with text = line.text ^ text } else line))
+  in
+  let model file =
+    let tuning = Models.tuning (R.get tunings) file in
+    let load () =
+      Engine.load ~temperature:tuning.temperature ~context_tokens:tuning.context
+        (Filename.concat folder file)
+    in
+    match !loaded with
+    | Some (name, kept, model) when String.equal name file && kept = tuning ->
+        Ok model
+    | Some (_, _, model) ->
+        loaded := None;
+        Engine.unload model;
+        load ()
+    | None -> load ()
+  in
+  (* Chats deleted while their answer was still being written, which must not
+     be kept when it ends. *)
+  let gone = Hashtbl.create 4 in
+  let keep (chat : Chats.t) =
+    if not (Hashtbl.mem gone chat.id) then (
+      let turns =
+        List.filter_map
+          (fun (line : line) ->
+            if String.length line.text > 0 then
+              Some { Chats.speaker = line.speaker; text = line.text }
+            else None)
+          (R.get lines)
+      in
+      let chat = { chat with Chats.turns } in
+      R.update set_chats (fun chats ->
+          chat
+          :: List.filter
+               (fun (other : Chats.t) -> not (String.equal other.id chat.id))
+               chats);
+      match Chats.write chats_folder chat with
+      | Ok () -> ()
+      | Error error ->
+          R.set set_note
+            ("The chat was not kept: " ^ Chats.error_to_string error))
+  in
+  let open_chat (chat : Chats.t) =
+    let id = ref 0 in
+    R.batch (fun () ->
+        R.set set_current (Some chat);
+        R.set set_note "";
+        if List.exists (String.equal chat.model) (files ()) then
+          R.set set_chosen (Some chat.model);
+        R.set set_lines
+          (List.map
+             (fun (turn : Chats.turn) ->
+               incr id;
+               { id = !id; speaker = turn.speaker; text = turn.text })
+             chat.turns));
+    last_id := !id
+  in
+  let idle () =
+    match R.get state with Idle -> true | Loading | Writing -> false
+  in
+  let writing () =
+    match R.get state with Writing -> true | Idle | Loading -> false
+  in
+  let typed () = String.length (String.trim (R.get draft).text) > 0 in
+  let send () =
+    match R.get chosen with
+    | Some file when idle () && typed () ->
+        let question = String.trim (R.get draft).text in
+        let asked =
+          instructions_for ~instructions:(R.get instructions)
+            ~today:(Locale.date (now ()))
+            ~no_think:
+              ((match Models.of_file file with
+                 | Some m -> m.thinks
+                 | None -> false)
+              && not (Models.tuning (R.get tunings) file).thinking)
+          @ conversation (R.get lines) question
+        in
+        let chat =
+          match R.get current with
+          | Some chat -> chat
+          | None ->
+              let chat = Chats.create ~started:(now ()) ~model:file ~question in
+              R.set set_current (Some chat);
+              chat
+        in
+        let chat = { chat with model = file } in
+        let (_ : int) = add Person question in
+        let answer = add Model "" in
+        R.batch (fun () ->
+            R.set set_draft empty;
+            R.set set_note ("Loading " ^ Models.name_of_file file ^ "\u{2026}");
+            R.set set_state Loading);
+        Eio.Fiber.fork ~sw (fun () ->
+            let result =
+              match model file with
+              | Error _ as error -> error
+              | Ok engine ->
+                  loaded :=
+                    Some (file, Models.tuning (R.get tunings) file, engine);
+                  R.batch (fun () ->
+                      R.set set_note "";
+                      R.set set_state Writing);
+                  let stopped, resolver = Eio.Promise.create () in
+                  stop := Some resolver;
+                  Eio.Fiber.first
+                    (fun () ->
+                      Engine.respond engine asked ~on_text:(append answer))
+                    (fun () -> Ok (Eio.Promise.await stopped))
+            in
+            stop := None;
+            R.batch (fun () ->
+                R.set set_state Idle;
+                keep chat;
+                match result with
+                | Ok () -> R.set set_note ""
+                | Error error -> R.set set_note (Engine.error_to_string error)))
+    | None when typed () ->
+        R.set set_note
+          "Install a model first: choose one in the model picker, below."
+    | Some _ | None -> ()
+  in
+  let stop_writing () =
+    match !stop with
+    | Some resolver ->
+        stop := None;
+        Eio.Promise.resolve resolver ()
+    | None -> ()
+  in
+  let new_chat () =
+    if idle () then
+      R.batch (fun () ->
+          R.set set_current None;
+          R.set set_lines [];
+          R.set set_note "")
+  in
+  let delete (chat : Chats.t) =
+    let is_current () =
+      match R.get current with
+      | Some open_ -> String.equal open_.id chat.id
+      | None -> false
+    in
+    Eio.Fiber.fork ~sw (fun () ->
+        if
+          Dialog.alert ~kind:Warning
+            ~text:("Delete \u{201c}" ^ chat.title ^ "\u{201d}?")
+            ~buttons:[ ("Cancel", false); ("Delete", true) ]
+            ()
+        then
+          match Chats.remove chats_folder chat with
+          | Ok () ->
+              Hashtbl.replace gone chat.id ();
+              if is_current () then (
+                stop_writing ();
+                R.batch (fun () ->
+                    R.set set_current None;
+                    R.set set_lines [];
+                    R.set set_note ""));
+              R.update set_chats
+                (List.filter (fun (other : Chats.t) ->
+                     not (String.equal other.id chat.id)))
+          | Error error -> R.set set_note (Chats.error_to_string error))
+  in
+  let delete_chat () = Option.iter delete (R.get current) in
+  let chat_menu chat =
+    Eio.Fiber.fork ~sw (fun () ->
+        match Dialog.menu [ [ ("Delete\u{2026}", ()) ] ] with
+        | Some () -> delete chat
+        | None -> ())
+  in
+  let pick_model () =
+    Eio.Fiber.fork ~sw (fun () ->
+        match
+          Dialog.menu
+            [
+              List.map
+                (fun file -> (Models.name_of_file file, `Use file))
+                (files ());
+              List.filter_map
+                (fun (m : Models.t) ->
+                  if
+                    List.mem m.file (files ())
+                    || Option.is_some (downloads.fetch_of m.file)
+                  then None
+                  else Some (m.name ^ ", " ^ Models.size m.bytes, `Install m))
+                Models.catalogue;
+              [ ("Models\u{2026}", `Manage) ];
+            ]
+        with
+        | Some (`Use file) -> if idle () then R.set set_chosen (Some file)
+        | Some (`Install m) -> downloads.download m
+        | Some `Manage -> manage ()
+        | None -> ())
+  in
+  let sidebar () =
+    List.concat_map
+      (fun (age, chats) ->
+        Sidebar.Heading (Chats.age_heading age)
+        :: List.map
+             (fun (chat : Chats.t) ->
+               Sidebar.Entry
+                 {
+                   icon = File Sys.executable_name;
+                   text = chat.title;
+                   value = chat;
+                 })
+             chats)
+      (Chats.grouped ~now:(now ()) ~tz_offset_s (R.get chats))
+  in
+  let shown (line : line) =
+    match (line.speaker, Engine.Reply.of_text line.text) with
+    | Person, _ -> (None, line.text)
+    | Model, Answer answer -> (None, answer)
+    | Model, Thinking thinking -> (
+        match R.get state with
+        | Idle -> (Some thinking, "_Stopped before it answered._")
+        | Loading | Writing -> (Some thinking, "_Thinking\u{2026}_"))
+    | Model, Thought { thinking; answer } -> (Some thinking, answer)
+  in
+  let bubble { Drawing.width; height; em; _ } =
+    [
+      Drawing.fill
+        (Mixed (Document, Panel_text, 0.07))
+        (Drawing.rounded ~radius:em
+           { left = 0.; top = 0.; right = width; bottom = height });
+    ]
+  in
+  (* A bubble is as wide as its longest line, at about half an em a
+     character, and 30 ems at most, where its text wraps. *)
+  let bubble_width text =
+    let em = Drawing.font_size () in
+    let longest =
+      List.fold_left
+        (fun most line -> Float.max most (Drawing.text_width ~size:em line))
+        0.
+        (String.split_on_char '\n' text)
+    in
+    Float.min 30. ((longest /. em) +. 1.6)
+  in
+  let surface { Drawing.width; height; _ } =
+    [
+      Drawing.fill Document
+        (Drawing.rounded
+           { left = 0.; top = 0.; right = width; bottom = height });
+    ]
+  in
+  let bar { Drawing.width; height; _ } =
+    [
+      Drawing.fill Panel
+        (Drawing.rounded
+           { left = 0.; top = 0.; right = width; bottom = height });
+    ]
+  in
+  let composer { Drawing.width; height; em; _ } =
+    let box =
+      Drawing.rounded ~radius:em
+        { left = 0.5; top = 0.5; right = width -. 0.5; bottom = height -. 0.5 }
+    in
+    [
+      Drawing.fill Document box;
+      Drawing.stroke (Mixed (Document, Panel_text, 0.25)) ~width:1. box;
+    ]
+  in
+  let turn (line : line R.accessor) =
+    let thinking () =
+      match fst (shown (R.get line)) with
+      | Some text -> R.get show_thinking && String.length text > 0
+      | None -> false
+    in
+    <Match value=(R.get line).speaker>
+      (function
+      | Chats.Person ->
+          <Frame width=(Exactly (bubble_width (R.get line).text)) align=Right>
+            <Backdrop draw=bubble>
+              <Column margin=Small>
+                <Paragraph>(R.get line).text</Paragraph>
+              </Column>
+            </Backdrop>
+          </Frame>
+      | Model ->
+          <Column spacing=Small>
+            <Show when_=(thinking ())>
+              (fun () ->
+                let text () =
+                  Option.value (fst (shown (R.get line))) ~default:""
+                in
+                <Paragraph spans=(muted (text ()))>(text ())</Paragraph>)
+            </Show>
+            <Match value=(snd (shown (R.get line)) = "")>
+              (function
+              | true ->
+                  let text () =
+                    match R.get state with
+                    | Idle -> ""
+                    | Loading | Writing -> "\u{2026}"
+                  in
+                  <Paragraph spans=(muted (text ()))>(text ())</Paragraph>
+              | false -> answer (fun () -> snd (shown (R.get line))))
+            </Match>
+          </Column>)
+    </Match>
+  in
+  <Window
+    title="Brain"
+    size=(52., 32.)
+    margin=No_spacing
+    document=true
+    on_close=App.quit
+    on_settings=settings
+    shortcuts=[ (Escape, stop_writing) ]
+    menus=[
+            <Menu title="Chat">
+              <Menu.Item
+                shortcut=(Command (Char 'n'))
+                enabled=(idle () && not (List.is_empty (R.get lines)))
+                on_click=new_chat>
+                "New chat"
+              </Menu.Item>
+              <Menu.Item
+                enabled=(idle () && Option.is_some (R.get current))
+                on_click=delete_chat>
+                "Delete chat\u{2026}"
+              </Menu.Item>
+              <Menu.Separator />
+              <Menu.Choice
+                title="Model"
+                enabled=(idle ())
+                choices=(List.map
+                           (fun file -> (Models.name_of_file file, file))
+                           (files ()))
+                chosen=(fun file ->
+                         Option.equal String.equal (Some file) (R.get chosen))
+                on_choose=(fun file -> R.set set_chosen (Some file))
+              />
+              <Menu.Separator />
+              <Menu.Item
+                checked=(R.get show_thinking)
+                on_click=(fun () ->
+                             R.update set_show_thinking (fun shown -> not shown))>
+                "Show thinking"
+              </Menu.Item>
+            </Menu>;
+          ]>
+    <Split weights=[ 0.; 1. ]>
+      <Frame width=(Between (15., 32.))>
+        <Sidebar
+          lines=(sidebar ())
+          selected=(fun (chat : Chats.t) ->
+                     match R.get current with
+                     | Some open_ -> String.equal open_.id chat.id
+                     | None -> false)
+          on_select=(fun chat -> if idle () then open_chat chat)
+          on_menu=chat_menu
+        />
+      </Frame>
+      <Column spacing=No_spacing>
+        <Frame width=Fill height=Fill>
+          <Match value=(List.is_empty (R.get lines))>
+            (function
+            | true ->
+                let title, hint =
+                  if List.is_empty (files ()) then
+                    ( "Install a model",
+                      "Choose one in the model picker, below, to begin." )
+                  else
+                    ( "Ask anything",
+                      "The model runs on this computer, and nothing you write \
+                       here leaves it." )
+                in
+                <Backdrop draw=surface>
+                  <Column margin=Window_spacing spacing=Default>
+                    <Glue />
+                    <Row>
+                      <Glue />
+                      <Icon size=64. source=(File Sys.executable_name) />
+                      <Glue />
+                    </Row>
+                    <Heading align=Center>title</Heading>
+                    <Label truncate=true align=Center>hint</Label>
+                    <Glue />
+                  </Column>
+                </Backdrop>
+            | false ->
+                <Scroll border=false follow=true>
+                  <Frame width=Fill>
+                    <Column margin=Window_spacing spacing=Default>
+                      <For
+                        spacing=Default
+                        key=(fun (line : line) -> Int.to_string line.id)
+                        each=(R.get lines)>
+                        turn
+                      </For>
+                    </Column>
+                  </Frame>
+                </Scroll>)
+          </Match>
+        </Frame>
+        <Separator />
+        <Backdrop draw=bar>
+          <Column margin=Window_spacing spacing=Small>
+            <Show when_=(String.length (R.get note) > 0)>
+              (fun () -> <Label truncate=true align=Center>(R.get note)</Label>)
+            </Show>
+            <Backdrop draw=composer>
+              <Column margin=Small spacing=Small>
+                <Frame width=Fill>
+                  <Text_area
+                    value=(R.get draft)
+                    field=true
+                    border=false
+                    lines=2
+                    placeholder="Send a message"
+                    on_change=(R.set set_draft)
+                    on_submit=send
+                  />
+                </Frame>
+                <Row>
+                  (compose_button ~enabled:idle
+                     ~on_press:(fun () -> new_chat ())
+                     ())
+                  (picker
+                     ~name:(fun () ->
+                       match R.get chosen with
+                       | Some file -> Models.name_of_file file
+                       | None -> (
+                           match
+                             List.find_map
+                               (fun (m : Models.t) ->
+                                 Option.map
+                                   (fun { fetched; _ } -> (m, fetched))
+                                   (downloads.fetch_of m.file))
+                               Models.catalogue
+                           with
+                           | Some (m, fetched) ->
+                               "Installing " ^ m.name ^ ", "
+                               ^ Models.size fetched ^ " of "
+                               ^ Models.size m.bytes
+                           | None -> "Install a model"))
+                     ~enabled:idle ~on_press:pick_model ())
+                  <Glue />
+                  (round_button
+                     ~shown:(fun () -> if writing () then Stop_it else Send_it)
+                     ~enabled:(fun () -> writing () || (idle () && typed ()))
+                     ~on_press:(function
+                       | Send_it -> send () | Stop_it -> stop_writing ())
+                     ())
+                </Row>
+              </Column>
+            </Backdrop>
+          </Column>
+        </Backdrop>
+      </Column>
+    </Split>
+  </Window>;
+  settings_window ~sw ~folder ~icon:Sys.executable_name ~installed:files
+    ~refresh ~downloads ~note:settings_note ~set_note:set_settings_note
+    ~chosen:(fun () -> R.get chosen)
+    ~choose:(fun file -> if idle () then R.set set_chosen (Some file))
+    ~instructions:(fun () -> R.get instructions)
+    ~set_instructions ~tunings ~set_tunings ~page ~set_page
+    ~shown:settings_shown ~set_shown:set_settings_shown ()
+
+let () =
+  let home = Option.value (Sys.getenv_opt "HOME") ~default:"/boot/home" in
+  let folder = Filename.concat home "config/non-packaged/data/Brain/models" in
+  let chats_folder = Filename.concat home "config/settings/Brain/Chats" in
+  let tz_offset_s =
+    Option.value (Ptime_clock.current_tz_offset_s ()) ~default:0
+  in
+  Eio_main.run @@ fun env ->
+  Eio.Switch.run @@ fun sw ->
+  App.main ~id:"application/x-vnd.sente-brain"
+    ~about:
+      {
+        name = "Brain";
+        version = "0.1.0";
+        description =
+          "Talk with a language model that runs on this computer, offline.\n\n\
+           Its models are run by llama.cpp, \u{a9} the ggml authors, under the \
+           MIT licence.";
+        maker = "Sente";
+        since = 2026;
+      }
+    (window ~sw
+       ~clock:(Eio.Stdenv.mono_clock env)
+       ~folder ~chats_folder ~now:Ptime_clock.now ~tz_offset_s)

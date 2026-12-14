@@ -1,0 +1,3 @@
+(library
+ (name prose)
+ (libraries cmarkit))

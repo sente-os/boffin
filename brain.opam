@@ -12,11 +12,19 @@ depends: [
   "ocaml" {>= "5.5"}
   "eio" {>= "1.5"}
   "eio_main" {>= "1.5"}
+  "guitype" {>= "0.5.0" & < "0.6.0"}
+  "ppx_guitype" {>= "0.5.0" & < "0.6.0"}
+  "mlx" {>= "0.12"}
+  "cmarkit" {>= "0.3.0"}
+  "digestif" {>= "1.2.0"}
+  "ptime" {>= "1.1.0"}
   "alcotest" {with-test & >= "1.9.1"}
   "qcheck-core" {with-test & >= "0.25"}
   "qcheck-alcotest" {with-test & >= "0.25"}
   "ocaml-lsp-server" {with-dev-setup & >= "1.25.0"}
+  "ocamlmerlin-mlx" {with-dev-setup & >= "0.12"}
   "ocamlformat" {with-dev-setup & = "0.29.0"}
+  "ocamlformat-mlx" {with-dev-setup & = "0.29.0.1"}
   "hypha-litany" {with-dev-setup & >= "1.6.0" & < "2.0.0"}
   "odoc" {with-doc}
 ]
