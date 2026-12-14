@@ -1,0 +1,12 @@
+(test
+ (name test_utf8)
+ (modules test_utf8)
+ (libraries engine alcotest qcheck-core qcheck-alcotest))
+
+; Needs a model: BRAIN_TEST_MODEL names its file, on a system llama.cpp is
+; built for.
+
+(test
+ (name test_engine)
+ (modules test_engine)
+ (libraries engine eio eio_main alcotest))

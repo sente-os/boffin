@@ -1,0 +1,52 @@
+(library
+ (name engine)
+ (libraries eio eio.unix)
+ (private_modules llama)
+ (foreign_archives brain_llama)
+ (c_library_flags
+  (:include link_flags.sexp)))
+
+(foreign_library
+ (archive_name brain_llama)
+ (enabled_if
+  (= %{system} beos))
+ (language c)
+ (names llama_stubs)
+ (flags
+  (:standard -I/boot/system/develop/headers -Wall)))
+
+(foreign_library
+ (archive_name brain_llama)
+ (enabled_if
+  (<> %{system} beos))
+ (language c)
+ (names no_llama))
+
+; libllama on Haiku, from the llama_cpp package; elsewhere a stand-in that
+; loads nothing, so the rest builds and is tested on any system.
+
+(copy_files#
+ (enabled_if
+  (= %{system} beos))
+ (files haiku/llama.ml))
+
+(copy_files#
+ (enabled_if
+  (<> %{system} beos))
+ (files elsewhere/llama.ml))
+
+(rule
+ (enabled_if
+  (= %{system} beos))
+ (action
+  (with-stdout-to
+   link_flags.sexp
+   (echo "(-lllama)"))))
+
+(rule
+ (enabled_if
+  (<> %{system} beos))
+ (action
+  (with-stdout-to
+   link_flags.sexp
+   (echo "()"))))
