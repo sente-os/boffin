@@ -165,7 +165,8 @@ let fetch ~clock ~folder ~on_progress m =
   match
     Guitype.Download.file
       ~timeout:Mtime.Span.(6 * hour)
-      ~on_progress:(clock, on_progress) ~url:m.url fetching
+      ~on_progress:(Guitype.Download.progress ~mono_clock:clock on_progress)
+      ~url:m.url fetching
   with
   | Error e -> Error (`Model (Guitype.Download.error_to_string e))
   | Ok Not_found -> Error (`Model "the model is no longer offered there")

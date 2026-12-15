@@ -438,7 +438,7 @@ let settings_window ~sw ~folder ~icon ~installed ~refresh ~downloads ~note
         <Show when_=(here () || Option.is_some (card ()).model)>
           (fun () ->
             <Icon_button
-              sign=(if here () then Icon_button.Uninstall else Install)
+              sign=(if here () then Sign.remove else Sign.download)
               progress=(match (fetch_of (card ()).file, (card ()).model) with
                        | Some { fetched; _ }, Some m ->
                            Filled (Float.of_int fetched /. Float.of_int m.bytes)
@@ -866,8 +866,8 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
             beating := false)));
   (* A conversation begun elsewhere, as in Spotty, carried on here as a new
      chat, kept as one asked here is. *)
-  Program.on_message (fun _sender ~what fields ->
-      match Brain_client.Protocol.to_conversation ~what fields with
+  Program.on_message (fun _sender ~name fields ->
+      match Brain_client.Protocol.to_conversation ~what:name fields with
       | Some messages when idle () -> (
           let turns =
             List.filter_map

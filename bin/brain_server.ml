@@ -62,13 +62,13 @@ let engine ~folder : (Engine.t * bool) Worker.engine =
 (* Answers each request with its text, then its end; a program gone while
    its answer is written stops it. A request is named by the program's
    signature and its own id for it. *)
-let serve ~folder worker sender ~what fields =
-  let key id = Program.signature sender ^ "\n" ^ id in
+let serve ~folder worker sender ~name fields =
+  let key id = Program.id sender ^ "\n" ^ id in
   let send answer =
     let what, fields = Protocol.of_answer answer in
-    Program.reply sender ~what fields
+    Program.reply sender ~name:what fields
   in
-  match Protocol.to_request ~what fields with
+  match Protocol.to_request ~what:name fields with
   | None -> ()
   | Some (Stop id) -> Worker.stop worker ~key:(key id)
   | Some (Readiness id) -> (

@@ -19,10 +19,10 @@ type request =
   | Readiness of string
       (** Asks whether the service can answer: whether it has a model. *)
 
-val of_request : request -> string * Guitype.Haiku.Message.t
+val of_request : request -> string * Guitype.Message.t
 (** The request's code and fields. *)
 
-val to_request : what:string -> Guitype.Haiku.Message.t -> request option
+val to_request : what:string -> Guitype.Message.t -> request option
 (** The request in a message, or [None] if it is none. *)
 
 (** {1 Brain's window} *)
@@ -30,12 +30,11 @@ val to_request : what:string -> Guitype.Haiku.Message.t -> request option
 val window_signature : string
 (** Brain's: [application/x-vnd.sente-brain]. *)
 
-val of_conversation : message list -> string * Guitype.Haiku.Message.t
+val of_conversation : message list -> string * Guitype.Message.t
 (** A conversation to carry on in Brain's window, as a new chat: its code and
     fields. *)
 
-val to_conversation :
-  what:string -> Guitype.Haiku.Message.t -> message list option
+val to_conversation : what:string -> Guitype.Message.t -> message list option
 (** The conversation in a message, or [None] if it is none. *)
 
 (** What the service sends back. *)
@@ -48,5 +47,5 @@ type answer =
   | Ready of { id : string; ready : bool }
       (** Whether the service can answer, to a [Readiness] of that id. *)
 
-val of_answer : answer -> string * Guitype.Haiku.Message.t
-val to_answer : what:string -> Guitype.Haiku.Message.t -> answer option
+val of_answer : answer -> string * Guitype.Message.t
+val to_answer : what:string -> Guitype.Message.t -> answer option

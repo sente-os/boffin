@@ -30,13 +30,13 @@ let hear t ~what fields =
 
 let connect () =
   let t = { asked = Hashtbl.create 4; last = 0 } in
-  Program.on_message ~from:Protocol.signature (fun _sender ~what fields ->
-      hear t ~what fields);
+  Program.on_message ~from:Protocol.signature (fun _sender ~name fields ->
+      hear t ~what:name fields);
   t
 
 let send request =
   let what, fields = Protocol.of_request request in
-  Program.send Protocol.signature ~what fields
+  Program.send Protocol.signature ~name:what fields
 
 let ask t messages ~on_text =
   t.last <- t.last + 1;

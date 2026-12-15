@@ -1,4 +1,4 @@
-module Message = Guitype.Haiku.Message
+module Message = Guitype.Message
 
 let signature = "application/x-vnd.sente-brain-server"
 
