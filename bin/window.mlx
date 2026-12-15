@@ -747,7 +747,14 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
         R.set set_note why;
         R.set set_settings_note why)
   in
-  let show_thinking, set_show_thinking = R.create_signal false in
+  (* The answer being written, when its writing began, and how long each
+     answer of this run thought, which a status row says. *)
+  let answering, set_answering = R.create_signal None in
+  let began = ref (Eio.Time.Mono.now clock) in
+  let thought = Hashtbl.create 8 in
+  let since () = Mtime.span !began (Eio.Time.Mono.now clock) in
+  (* The answers whose thinking is shown. *)
+  let opened, set_opened = R.create_signal [] in
   let loaded = ref None in
   let stop = ref None in
   let last_id = ref 0 in
@@ -758,6 +765,13 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
     id
   in
   let append id text =
+    List.iter
+      (fun (line : line) ->
+        if line.id = id && not (Hashtbl.mem thought id) then
+          match Engine.Reply.of_text (line.text ^ text) with
+          | Thought _ -> Hashtbl.replace thought id (since ())
+          | Answer _ | Thinking _ -> ())
+      (R.get lines);
     R.update set_lines
       (List.map (fun (line : line) ->
            if line.id = id then { line with text = line.text ^ text } else line))
@@ -826,6 +840,19 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
   let busy () =
     match R.get state with Loading | Writing -> true | Idle -> false
   in
+  (* A beat, a few times a second while the model loads or writes, that
+     moves the status's dots and counts its seconds. *)
+  let beat, set_beat = R.create_signal 0 in
+  let beating = ref false in
+  R.create_effect (fun () ->
+      if busy () && not !beating then (
+        beating := true;
+        Eio.Fiber.fork ~sw (fun () ->
+            while R.untrack busy do
+              Eio.Time.Mono.sleep_span clock Mtime.Span.(400 * ms);
+              R.update set_beat succ
+            done;
+            beating := false)));
   (* A conversation begun elsewhere, as in Spotty, carried on here as a new
      chat, kept as one asked here is. *)
   Program.on_message (fun _sender ~what fields ->
@@ -883,7 +910,8 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
         let answer = add Model "" in
         R.batch (fun () ->
             R.set set_draft empty;
-            R.set set_note ("Loading " ^ Models.name_of_file file ^ "\u{2026}");
+            R.set set_note "";
+            R.set set_answering (Some answer);
             R.set set_state Loading);
         Eio.Fiber.fork ~sw (fun () ->
             let result =
@@ -892,6 +920,7 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
               | Ok engine ->
                   loaded :=
                     Some (file, Models.tuning (R.get tunings) file, engine);
+                  began := Eio.Time.Mono.now clock;
                   R.batch (fun () ->
                       R.set set_note "";
                       R.set set_state Writing);
@@ -905,6 +934,7 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
             stop := None;
             R.batch (fun () ->
                 R.set set_state Idle;
+                R.set set_answering None;
                 keep chat;
                 match result with
                 | Ok () -> R.set set_note ""
@@ -1006,9 +1036,7 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
     | Person, _ -> (None, line.text)
     | Model, Answer answer -> (None, answer)
     | Model, Thinking thinking -> (
-        match R.get state with
-        | Idle -> (Some thinking, "_Stopped before it answered._")
-        | Loading | Writing -> (Some thinking, ""))
+        match R.get state with Idle | Loading | Writing -> (Some thinking, ""))
     | Model, Thought { thinking; answer } -> (Some thinking, answer)
   in
   (* A bubble is a pill: round at its ends while it is one line, and as
@@ -1059,10 +1087,90 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
       Drawing.stroke (Mixed (Document, Panel_text, 0.25)) ~width:1. box;
     ]
   in
+  let status_row (line : line R.accessor) =
+    let id () = (R.get line).id in
+    let current () = Option.equal Int.equal (R.get answering) (Some (id ())) in
+    let thinking () = Option.value (fst (shown (R.get line))) ~default:"" in
+    let has_thinking () = String.length (String.trim (thinking ())) > 0 in
+    let is_open () = List.mem (id ()) (R.get opened) in
+    let label () =
+      let dots () = String.make (1 + (R.get beat mod 3)) '.' in
+      let words () = Status.words (thinking ()) in
+      match (current (), R.get state, snd (shown (R.get line))) with
+      | true, Loading, _ ->
+          Some
+            ("Loading "
+            ^ Option.fold (R.get chosen) ~none:"the model"
+                ~some:Models.name_of_file
+            ^ dots ())
+      | true, Writing, "" when not (has_thinking ()) ->
+          ignore (R.get beat : int);
+          Some ("Reading the question, " ^ Status.span (since ()) ^ dots ())
+      | true, Writing, "" ->
+          ignore (R.get beat : int);
+          Some
+            ("Thinking for "
+            ^ Status.span (since ())
+            ^ ", " ^ words () ^ dots ())
+      | (true | false), (Idle | Loading | Writing), "" when has_thinking () ->
+          Some ("Stopped while thinking, " ^ words ())
+      | (true | false), (Idle | Loading | Writing), _ when has_thinking () ->
+          Some
+            (match Hashtbl.find_opt thought (id ()) with
+            | Some took -> "Thought for " ^ Status.span took ^ ", " ^ words ()
+            | None -> "Thought, " ^ words ())
+      | (true | false), (Idle | Loading | Writing), _ -> None
+    in
+    let draw { Drawing.width; height; em; _ } =
+      let ink : Drawing.color = Faded (Document_text, 0.55) in
+      let mid = height /. 2. in
+      let side = em *. 0.32 in
+      let triangle : Drawing.point list =
+        if is_open () then
+          [
+            { x = 0.; y = mid -. (side /. 2.) };
+            { x = side *. 2.; y = mid -. (side /. 2.) };
+            { x = side; y = mid +. (side /. 1.2) };
+          ]
+        else
+          [
+            { x = side /. 2.; y = mid -. side };
+            { x = (side /. 2.) +. (side *. 1.6); y = mid };
+            { x = side /. 2.; y = mid +. side };
+          ]
+      in
+      let left = if has_thinking () then em *. 1.2 else 0. in
+      (if has_thinking () then [ Drawing.fill ink (Drawing.polygon triangle) ]
+       else [])
+      @ [
+          Drawing.text ink ~size:em
+            { x = left; y = mid +. (em *. 0.36) }
+            (Option.value (label ()) ~default:"");
+          Drawing.area
+            { left = 0.; top = 0.; right = width; bottom = height }
+            ();
+        ]
+    in
+    <Show when_=(Option.is_some (label ()))>
+      (fun () ->
+        <Canvas
+          width=8.
+          height=(fun _ -> 1.5)
+          draw
+          on_press=(fun () ->
+                     if has_thinking () then
+                       R.update set_opened (fun opened ->
+                           if List.mem (id ()) opened then
+                             List.filter (fun other -> other <> id ()) opened
+                           else id () :: opened))
+        />)
+    </Show>
+  in
   let turn (line : line R.accessor) =
     let thinking () =
       match fst (shown (R.get line)) with
-      | Some text -> R.get show_thinking && String.length text > 0
+      | Some text ->
+          List.mem (R.get line).id (R.get opened) && String.length text > 0
       | None -> false
     in
     <Match value=(R.get line).speaker>
@@ -1081,6 +1189,7 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
           </Frame>
       | Model ->
           <Column spacing=Small>
+            (status_row line)
             <Show when_=(thinking ())>
               (fun () ->
                 let text () =
@@ -1088,20 +1197,9 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
                 in
                 <Paragraph spans=(muted (text ()))>(text ())</Paragraph>)
             </Show>
-            <Match value=(snd (shown (R.get line)) = "")>
-              (function
-              | true ->
-                  <Show when_=(busy ())>
-                    (fun () ->
-                      <Row spacing=Small>
-                        <Barber_pole />
-                        <Paragraph spans=(muted "Thinking\u{2026}")>
-                          "Thinking\u{2026}"
-                        </Paragraph>
-                      </Row>)
-                  </Show>
-              | false -> answer (fun () -> snd (shown (R.get line))))
-            </Match>
+            <Show when_=(not (String.equal (snd (shown (R.get line))) ""))>
+              (fun () -> answer (fun () -> snd (shown (R.get line))))
+            </Show>
           </Column>)
     </Match>
   in
@@ -1137,13 +1235,6 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
                          Option.equal String.equal (Some file) (R.get chosen))
                 on_choose=(fun file -> R.set set_chosen (Some file))
               />
-              <Menu.Separator />
-              <Menu.Item
-                checked=(R.get show_thinking)
-                on_click=(fun () ->
-                             R.update set_show_thinking (fun shown -> not shown))>
-                "Show thinking"
-              </Menu.Item>
             </Menu>;
           ]>
     <Split weights=[ 0.; 1. ]>

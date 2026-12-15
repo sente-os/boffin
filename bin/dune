@@ -12,7 +12,7 @@
 
 (executable
  (name window)
- (modules window)
+ (modules window status)
  (libraries
   brain_client
   engine
@@ -22,6 +22,7 @@
   guitype
   eio
   eio_main
+  mtime
   ptime
   ptime.clock.os)
  (preprocess
