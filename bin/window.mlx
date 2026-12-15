@@ -1281,7 +1281,7 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
                 </Backdrop>
             | false ->
                 <Scroll border=false follow=true>
-                  <Frame width=Fill>
+                  <Frame width=Fill valign=Top>
                     <Column margin=Window_spacing spacing=Default>
                       <For
                         spacing=Default
