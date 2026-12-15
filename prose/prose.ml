@@ -1,3 +1,4 @@
+module Tex = Tex
 module Block = Cmarkit.Block
 module Inline = Cmarkit.Inline
 
@@ -40,7 +41,10 @@ let rec inlines style (i : Inline.t) =
       inlines style (Inline.Strikethrough.inline s)
   | Inline.Ext_math_span (math, _) ->
       [
-        { style = { style with code = true }; text = Inline.Math_span.tex math };
+        {
+          style = { style with italic = true };
+          text = Tex.to_text (Inline.Math_span.tex math);
+        };
       ]
   | Inline.Raw_html _ -> []
   | _ -> []
@@ -72,6 +76,16 @@ let rec blocks_at depth (b : Block.t) =
       [ Heading (Block.Heading.level h, runs (Block.Heading.inline h)) ]
   | Block.Code_block (code, _) ->
       [ Code (lines_text (Block.Code_block.code code)) ]
+  | Block.Ext_math_block (code, _) ->
+      [
+        Paragraph
+          [
+            {
+              style = { plain with italic = true };
+              text = Tex.to_text (lines_text (Block.Code_block.code code));
+            };
+          ];
+      ]
   | Block.Html_block (lines, _) -> [ Code (lines_text lines) ]
   | Block.Block_quote (quote, _) ->
       blocks_at depth (Block.Block_quote.block quote)
@@ -93,7 +107,76 @@ let rec blocks_at depth (b : Block.t) =
            (Block.List'.items list))
   | _ -> []
 
+(* Models write maths between \( \) and \[ \] as often as between dollars,
+   and with spaces inside the dollars, which cmarkit takes for money: all
+   are made dollars cmarkit reads, but in code, which is kept as written. *)
+let dollared text =
+  let length = String.length text in
+  let out = Buffer.create length in
+  let starts at prefix =
+    at + String.length prefix <= length
+    && String.equal (String.sub text at (String.length prefix)) prefix
+  in
+  let run_of c at =
+    let finish = ref at in
+    while !finish < length && Char.equal text.[!finish] c do
+      incr finish
+    done;
+    !finish - at
+  in
+  (* Where the next [ticks] backticks are, after [at], if they are. *)
+  let rec closing ticks at =
+    if at >= length then None
+    else if Char.equal text.[at] '`' then
+      let n = run_of '`' at in
+      if n = ticks then Some at else closing ticks (at + n)
+    else closing ticks (at + 1)
+  in
+  (* A spaced maths span from the dollar at [at]: where its text starts and
+     ends, if it is one, its closing dollar on the same line. *)
+  let spaced at =
+    if not (starts at "$ ") then None
+    else
+      match String.index_from_opt text (at + 1) '$' with
+      | Some close
+        when close > at + 2
+             && Char.equal text.[close - 1] ' '
+             && not (String.contains (String.sub text at (close - at)) '\n') ->
+          Some close
+      | Some _ | None -> None
+  in
+  let rec go at =
+    if at < length then
+      if Char.equal text.[at] '`' then
+        let ticks = run_of '`' at in
+        match closing ticks (at + ticks) with
+        | Some close ->
+            Buffer.add_string out (String.sub text at (close + ticks - at));
+            go (close + ticks)
+        | None -> Buffer.add_string out (String.sub text at (length - at))
+      else if starts at "\\(" || starts at "\\)" then (
+        Buffer.add_char out '$';
+        go (at + 2))
+      else if starts at "\\[" || starts at "\\]" then (
+        Buffer.add_string out "$$";
+        go (at + 2))
+      else
+        match spaced at with
+        | Some close ->
+            Buffer.add_char out '$';
+            Buffer.add_string out
+              (String.trim (String.sub text (at + 1) (close - at - 1)));
+            Buffer.add_char out '$';
+            go (close + 1)
+        | None ->
+            Buffer.add_char out text.[at];
+            go (at + 1)
+  in
+  go 0;
+  Buffer.contents out
+
 let blocks text =
-  blocks_at None (Cmarkit.Doc.block (Cmarkit.Doc.of_string ~strict:false text))
+  blocks_at None
+    (Cmarkit.Doc.block (Cmarkit.Doc.of_string ~strict:false (dollared text)))
 
 let text runs = String.concat "" (List.map (fun r -> r.text) runs)

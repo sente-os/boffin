@@ -30,6 +30,35 @@ let paragraphs () =
   check "two paragraphs" [ "p One."; "p Two." ] "One.\n\nTwo.";
   check "a soft break is a space" [ "p one two" ] "one\ntwo"
 
+let maths () =
+  check "inline, with spaces inside its dollars"
+    [ "p The real solutions are _x = ±√3_." ]
+    "The real solutions are $ x = \\pm\\sqrt{3} $.";
+  check "powers and a minus" [ "p _x⁴ + x² − 42 = 0_" ] "$x^4 + x^2 - 42 = 0$";
+  check "between brackets" [ "p so _y = x²_" ] "so \\(y = x^2\\)";
+  check "a block of its own"
+    [ "p _(a+b)/2 ≤ √(ab)_" ]
+    "$$\n\\frac{a+b}{2} \\le \\sqrt{ab}\n$$";
+  check "between square brackets" [ "p _∑ᵢ xᵢ_" ] "\\[\\sum_i x_i\\]";
+  check "code keeps its brackets"
+    [ "p `\\(x\\)`"; "code \\(y\\)" ]
+    "`\\(x\\)`\n\n```\n\\(y\\)\n```";
+  check "money is not maths" [ "p It costs $5 and $10." ] "It costs $5 and $10."
+
+let tex () =
+  let check name expected tex =
+    Alcotest.(check string) name expected (Prose.Tex.to_text tex)
+  in
+  check "greek and relations" "α ≠ β" "\\alpha \\neq \\beta";
+  check "a script Unicode cannot raise" "e^(πq)" "e^{\\pi q}";
+  check "a cube root" "∛8 = 2" "\\sqrt[3]{8} = 2";
+  check "sets" "x ∈ ℝ" "x \\in \\mathbb{R}";
+  check "text stays text" "x if x > 0" "x \\text{ if } x > 0";
+  check "a function's name" "sin x" "\\sin x";
+  check "an unknown command" "foo" "\\foo";
+  check "nothing" "" "";
+  check "a lone backslash" "" "\\"
+
 let headings () =
   check "a heading and a rule"
     [ "h2 Names"; "rule"; "p End." ]
@@ -67,5 +96,7 @@ let () =
           Alcotest.test_case "code" `Quick code;
           Alcotest.test_case "half written" `Quick half_written;
           Alcotest.test_case "text" `Quick text;
+          Alcotest.test_case "maths" `Quick maths;
+          Alcotest.test_case "tex" `Quick tex;
         ] );
     ]
