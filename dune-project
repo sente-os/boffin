@@ -54,6 +54,8 @@
    (>= 1.2.0))
   (ptime
    (>= 1.1.0))
+  (brain-client
+   (= :version))
   (mtime
    (>= 2.1.0))
   (alcotest
@@ -89,3 +91,24 @@
     :with-dev-setup
     (>= 1.6.0)
     (< 2.0.0)))))
+
+(package
+ (name brain-client)
+ (synopsis "How a program asks the Brain Kit's model, on Haiku and air/OS")
+ (depends
+  (ocaml
+   (>= 5.5))
+  (eio
+   (>= 1.5))
+  (guitype
+   (and
+    (>= 0.5.0)
+    (< 0.6.0)))
+  (eio_main
+   (and
+    :with-test
+    (>= 1.5)))
+  (alcotest
+   (and
+    :with-test
+    (>= 1.9.1)))))

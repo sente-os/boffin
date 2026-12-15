@@ -1,25 +1,30 @@
 (test
  (name test_models)
+ (package brain)
  (modules test_models)
  (libraries models alcotest))
 
 (test
  (name test_prose)
+ (package brain)
  (modules test_prose)
  (libraries prose alcotest))
 
 (test
  (name test_chats)
+ (package brain)
  (modules test_chats)
  (libraries chats ptime alcotest))
 
 (test
  (name test_reply)
+ (package brain)
  (modules test_reply)
  (libraries engine alcotest))
 
 (test
  (name test_utf8)
+ (package brain)
  (modules test_utf8)
  (libraries engine alcotest qcheck-core qcheck-alcotest))
 
@@ -28,15 +33,18 @@
 
 (test
  (name test_engine)
+ (package brain)
  (modules test_engine)
  (libraries engine eio eio_main alcotest))
 
 (test
  (name test_service)
+ (package brain)
  (modules test_service)
  (libraries service brain_client engine guitype eio eio.mock mtime alcotest))
 
 (test
  (name test_client)
  (modules test_client)
+ (package brain-client)
  (libraries brain_client guitype eio_main alcotest))

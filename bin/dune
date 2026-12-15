@@ -1,6 +1,7 @@
 (executable
  (name brain)
  (public_name brain)
+ (package brain)
  (modules brain)
  (libraries brain_client guitype eio_main))
 
