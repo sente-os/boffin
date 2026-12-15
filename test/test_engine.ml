@@ -33,6 +33,49 @@ let answers model =
         parts
   | Error error, _ -> Alcotest.fail (Engine.error_to_string error)
 
+(* Stop ends an answer at once even while the model reads a conversation
+   long enough to take it many seconds. *)
+let stopped_while_reading () =
+  match model_file with
+  | None -> Alcotest.skip ()
+  | Some path -> (
+      Eio_main.run @@ fun env ->
+      let clock = Eio.Stdenv.mono_clock env in
+      match Engine.load ~seed:1 path with
+      | Error error -> Alcotest.fail (Engine.error_to_string error)
+      | Ok model ->
+          Fun.protect
+            ~finally:(fun () -> Engine.unload model)
+            (fun () ->
+              let long =
+                String.concat " "
+                  (List.init 150 (fun i ->
+                       Printf.sprintf
+                         "The quick brown fox jumps over the lazy dog %d." i))
+              in
+              let stopped_at = ref None in
+              Eio.Fiber.both
+                (fun () ->
+                  Eio.Time.Mono.sleep_span clock Mtime.Span.(2 * s);
+                  stopped_at := Some (Eio.Time.Mono.now clock);
+                  Engine.stop model)
+                (fun () ->
+                  match
+                    Engine.respond model
+                      [ { role = User; text = long } ]
+                      ~on_text:ignore
+                  with
+                  | Ok () -> ()
+                  | Error error -> Alcotest.fail (Engine.error_to_string error));
+              match !stopped_at with
+              | None -> Alcotest.fail "answered before it was stopped"
+              | Some at ->
+                  let took = Mtime.span at (Eio.Time.Mono.now clock) in
+                  Alcotest.(check bool)
+                    (Format.asprintf "ended %a after Stop" Mtime.Span.pp took)
+                    true
+                    Mtime.Span.(compare took (1 * s) < 0)))
+
 let unloaded model =
   Engine.unload model;
   match ask model "Hello?" with
@@ -57,5 +100,6 @@ let () =
           Alcotest.test_case "a missing file" `Quick unreadable;
           Alcotest.test_case "answers" `Slow (with_model answers);
           Alcotest.test_case "unloaded" `Slow (with_model unloaded);
+          Alcotest.test_case "stopped while reading" `Slow stopped_while_reading;
         ] );
     ]

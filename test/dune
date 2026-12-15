@@ -35,7 +35,7 @@
  (name test_engine)
  (package brain)
  (modules test_engine)
- (libraries engine eio eio_main alcotest))
+ (libraries engine eio eio_main mtime alcotest))
 
 (test
  (name test_service)

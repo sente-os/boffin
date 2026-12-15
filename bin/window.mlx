@@ -314,7 +314,9 @@ type card = { file : string; model : Models.t option }
 
 let default_instructions =
   "You are Brain, an assistant that runs offline on this computer, which runs \
-   Haiku, an operating system. Answer plainly and briefly."
+   Haiku, an open-source operating system that carries on BeOS, with a kernel, \
+   desktop and programs of its own; it is not Linux. Answer plainly and \
+   briefly."
 
 (* What a model is told before the chat: the person's instructions, the
    day, which it cannot know, and, for a model that thinks first, not to when
@@ -1165,17 +1167,19 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
     in
     <Show when_=(Option.is_some (label ()))>
       (fun () ->
-        <Canvas
-          width=8.
-          height=(fun _ -> 1.5)
-          draw
-          on_press=(fun () ->
-                     if has_thinking () then
-                       R.update set_opened (fun opened ->
-                           if List.mem (id ()) opened then
-                             List.filter (fun other -> other <> id ()) opened
-                           else id () :: opened))
-        />)
+        <Column margin_bottom=Small>
+          <Canvas
+            width=8.
+            height=(fun _ -> 1.5)
+            draw
+            on_press=(fun () ->
+                       if has_thinking () then
+                         R.update set_opened (fun opened ->
+                             if List.mem (id ()) opened then
+                               List.filter (fun other -> other <> id ()) opened
+                             else id () :: opened))
+          />
+        </Column>)
     </Show>
   in
   let turn (line : line R.accessor) =
@@ -1200,14 +1204,16 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
             </Backdrop>
           </Frame>
       | Model ->
-          <Column spacing=Small>
+          <Column spacing=No_spacing>
             (status_row line)
             <Show when_=(thinking ())>
               (fun () ->
                 let text () =
                   Option.value (fst (shown (R.get line))) ~default:""
                 in
-                <Paragraph spans=(muted (text ()))>(text ())</Paragraph>)
+                <Column margin_bottom=Small>
+                  <Paragraph spans=(muted (text ()))>(text ())</Paragraph>
+                </Column>)
             </Show>
             <Show when_=(not (String.equal (snd (shown (R.get line))) ""))>
               (fun () -> answer (fun () -> snd (shown (R.get line))))
