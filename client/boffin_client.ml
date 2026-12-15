@@ -2,9 +2,9 @@ module Program = Guitype.Program
 
 type role = Protocol.role = System | User | Assistant
 type message = Protocol.message = { role : role; text : string }
-type error = [ `Brain of string ]
+type error = [ `Boffin of string ]
 
-let error_to_string (`Brain why) = "the Brain Kit did not answer: " ^ why
+let error_to_string (`Boffin why) = "the Boffin Kit did not answer: " ^ why
 
 (* An answer being written: where its text goes, and how it ends. *)
 type asked = {
@@ -52,7 +52,7 @@ let ask t messages ~on_text =
     ~finally:(fun () -> Hashtbl.remove t.asked id)
     (fun () ->
       match send (Ask { id; messages }) with
-      | Error (`Undelivered why) -> Error (`Brain why)
+      | Error (`Undelivered why) -> Error (`Boffin why)
       | Ok () -> (
           match
             try Eio.Promise.await finished
@@ -63,7 +63,7 @@ let ask t messages ~on_text =
               raise cancelled
           with
           | Ok () -> Ok (Buffer.contents answer)
-          | Error why -> Error (`Brain why)))
+          | Error why -> Error (`Boffin why)))
 
 module Session = struct
   type client = t

@@ -2,12 +2,12 @@
  (name engine)
  (libraries eio eio.unix)
  (private_modules llama)
- (foreign_archives brain_llama)
+ (foreign_archives boffin_llama)
  (c_library_flags
   (:include link_flags.sexp)))
 
 (foreign_library
- (archive_name brain_llama)
+ (archive_name boffin_llama)
  (enabled_if
   (= %{system} beos))
  (language c)
@@ -16,7 +16,7 @@
   (:standard -I/boot/system/develop/headers/llama_cpp -Wall)))
 
 (foreign_library
- (archive_name brain_llama)
+ (archive_name boffin_llama)
  (enabled_if
   (<> %{system} beos))
  (language c)

@@ -1,8 +1,8 @@
-// What Haiku reads of Brain's window: its signature, the one
+// What Haiku reads of Boffin's window: its signature, the one
 // bin/window.mlx starts with; one copy at a time, so a start brings the
 // running one forward.
 
-resource app_signature "application/x-vnd.sente-brain";
+resource app_signature "application/x-vnd.sente-boffin";
 
 resource app_flags B_SINGLE_LAUNCH;
 
@@ -12,6 +12,6 @@ resource app_version {
 	minor  = 0,
 	variety = B_APPV_DEVELOPMENT,
 	internal = 0,
-	short_info = "Brain",
+	short_info = "Boffin",
 	long_info = "A language model on this computer, offline."
 };

@@ -30,7 +30,7 @@ struct loaded {
   struct llama_batch_ext *batch;
   struct llama_sampler *sampler;
   const struct llama_vocab *vocab;
-  /* Set by brain_stop, from any thread, and read by llama.cpp as it
+  /* Set by boffin_stop, from any thread, and read by llama.cpp as it
      computes, which ends the decode under way at once. */
   atomic_bool stopping;
 };
@@ -61,7 +61,7 @@ static void finalize_loaded(value v) {
 }
 
 static struct custom_operations loaded_ops = {
-    "io.getsente.brain.loaded", finalize_loaded,
+    "io.getsente.boffin.loaded", finalize_loaded,
     custom_compare_default,     custom_hash_default,
     custom_serialize_default,   custom_deserialize_default,
     custom_compare_ext_default, custom_fixed_length_default};
@@ -81,14 +81,14 @@ static bool quiet_progress(float progress, void *user_data) {
   return true;
 }
 
-value brain_init(value unit) {
+value boffin_init(value unit) {
   (void)unit;
   llama_log_set(log_errors, NULL);
   llama_backend_init();
   return Val_unit;
 }
 
-value brain_load(value path, value context_tokens, value threads,
+value boffin_load(value path, value context_tokens, value threads,
                  value temperature, value seed) {
   CAMLparam5(path, context_tokens, threads, temperature, seed);
   CAMLlocal2(block, some);
@@ -141,12 +141,12 @@ value brain_load(value path, value context_tokens, value threads,
   CAMLreturn(some);
 }
 
-value brain_unload(value v) {
+value boffin_unload(value v) {
   finalize_loaded(v);
   return Val_unit;
 }
 
-value brain_format(value v, value roles, value contents) {
+value boffin_format(value v, value roles, value contents) {
   CAMLparam3(v, roles, contents);
   CAMLlocal2(text, some);
   struct loaded *l = Loaded_ptr(v);
@@ -178,7 +178,7 @@ value brain_format(value v, value roles, value contents) {
   CAMLreturn(some);
 }
 
-value brain_tokenize(value v, value text) {
+value boffin_tokenize(value v, value text) {
   CAMLparam2(v, text);
   CAMLlocal1(tokens);
   struct loaded *l = Loaded_ptr(v);
@@ -197,24 +197,24 @@ value brain_tokenize(value v, value text) {
   CAMLreturn(tokens);
 }
 
-value brain_context_size(value v) {
+value boffin_context_size(value v) {
   return Val_int(llama_n_ctx(Loaded_ptr(v)->context));
 }
 
-value brain_used(value v) {
+value boffin_used(value v) {
   struct loaded *l = Loaded_ptr(v);
   return Val_int(llama_memory_seq_pos_max(llama_get_memory(l->context), 0) +
                  1);
 }
 
-value brain_stop(value v) {
+value boffin_stop(value v) {
   struct loaded *l = Loaded_ptr(v);
   if (l != NULL)
     atomic_store(&l->stopping, true);
   return Val_unit;
 }
 
-value brain_clear(value v) {
+value boffin_clear(value v) {
   struct loaded *l = Loaded_ptr(v);
   atomic_store(&l->stopping, false);
   llama_memory_clear(llama_get_memory(l->context), true);
@@ -223,7 +223,7 @@ value brain_clear(value v) {
 }
 
 /* Decodes the tokens after those already in the context; 0 is success. */
-value brain_decode(value v, value tokens) {
+value boffin_decode(value v, value tokens) {
   CAMLparam2(v, tokens);
   struct loaded *l = Loaded_ptr(v);
   mlsize_t n = Wosize_val(tokens);
@@ -252,7 +252,7 @@ value brain_decode(value v, value tokens) {
   CAMLreturn(Val_int(status));
 }
 
-value brain_sample(value v) {
+value boffin_sample(value v) {
   struct loaded *l = Loaded_ptr(v);
   caml_release_runtime_system();
   llama_token token = llama_sampler_sample(l->sampler, l->context, -1);
@@ -260,11 +260,11 @@ value brain_sample(value v) {
   return Val_int(token);
 }
 
-value brain_is_end(value v, value token) {
+value boffin_is_end(value v, value token) {
   return Val_bool(llama_vocab_is_eog(Loaded_ptr(v)->vocab, Int_val(token)));
 }
 
-value brain_piece(value v, value token) {
+value boffin_piece(value v, value token) {
   CAMLparam2(v, token);
   CAMLlocal1(piece);
   struct loaded *l = Loaded_ptr(v);

@@ -1,4 +1,4 @@
-(* The Brain Kit's service: a program without a window that others send
+(* The Boffin Kit's service: a program without a window that others send
    their questions to, as Haiku's servers are, answered one at a time by the
    one model, which is loaded for the first and unloaded once idle. A program
    that sends to it starts it. *)
@@ -6,7 +6,7 @@
 module App = Guitype.App
 module Haiku = Guitype_haiku
 module Program = Guitype.Program
-module Protocol = Brain_client.Protocol
+module Protocol = Boffin_client.Protocol
 module Reactive = Guitype.Reactive
 module Worker = Service.Worker
 
@@ -41,7 +41,7 @@ let engine ~folder : (Engine.t * bool) Worker.engine =
     load =
       (fun () ->
         match chosen ~folder with
-        | None -> Error "No model is installed: choose one in Brain."
+        | None -> Error "No model is installed: choose one in Boffin."
         | Some (file, thinks) ->
             Result.map
               (fun model -> (model, thinks))
@@ -96,7 +96,7 @@ let serve ~folder worker sender ~name fields =
           | Ok () | Error (`Undelivered _) -> ())
 
 (* The system leaves a program running when its package goes, and this one
-   would answer on for a Brain that is not there. A live query hears of each
+   would answer on for a Boffin that is not there. A live query hears of each
    change of packages, and no longer finds the program once it is gone; one
    run from where it was built is never found, and stays. *)
 let quit_once_uninstalled () =
@@ -113,7 +113,7 @@ let quit_once_uninstalled () =
 
 let () =
   let home = Option.value (Sys.getenv_opt "HOME") ~default:"/boot/home" in
-  let folder = Filename.concat home "config/non-packaged/data/Brain/models" in
+  let folder = Filename.concat home "config/non-packaged/data/Boffin/models" in
   Eio_main.run @@ fun env ->
   Eio.Switch.run @@ fun sw ->
   let worker =
@@ -122,7 +122,7 @@ let () =
   App.main ~id:Protocol.signature
     ~about:
       {
-        name = "Brain server";
+        name = "Boffin server";
         version = "0.1.0";
         description =
           "Answers Sente's programs with a language model that runs on this \

@@ -1,23 +1,25 @@
-(** The Brain Kit's client: how a program asks the model on this computer, by
-    messages to the Brain Kit's service, which answers every program from one
+(** The Boffin Kit's client: how a program asks the model on this computer, by
+    messages to the Boffin Kit's service, which answers every program from one
     model. A program never names the model, nor builds the messages itself.
 
     {[
-    let brain = Brain_client.connect () in
-    let session = Brain_client.Session.create brain ~instructions:"Be brief." in
+    let boffin = Boffin_client.connect () in
+    let session =
+      Boffin_client.Session.create boffin ~instructions:"Be brief."
+    in
     App.fork (fun () ->
         match
-          Brain_client.Session.respond session "Which day is it?"
+          Boffin_client.Session.respond session "Which day is it?"
             ~on_text:print_string
         with
         | Ok _answer -> ()
-        | Error e -> prerr_endline (Brain_client.error_to_string e))
+        | Error e -> prerr_endline (Boffin_client.error_to_string e))
     ]} *)
 
 type role = Protocol.role = System | User | Assistant
 type message = Protocol.message = { role : role; text : string }
 
-type error = [ `Brain of string ]
+type error = [ `Boffin of string ]
 (** The service did not answer: it could not be reached, or it says why, as when
     no model is installed. *)
 

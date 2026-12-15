@@ -304,7 +304,7 @@ let compose_button ~enabled ~on_press () =
 (* A model being downloaded: the bytes fetched so far. *)
 type fetch = { fetched : int }
 
-(* A page of Brain's settings: what every model is told, the models to
+(* A page of Boffin's settings: what every model is told, the models to
    install, or an installed model's own. *)
 type page = Instructions_page | Models_page | Model_page of string
 
@@ -313,7 +313,7 @@ type page = Instructions_page | Models_page | Model_page of string
 type card = { file : string; model : Models.t option }
 
 let default_instructions =
-  "You are Brain, an assistant that runs offline on this computer, which runs \
+  "You are Boffin, an assistant that runs offline on this computer, which runs \
    Haiku, an operating system. Answer plainly and briefly, and say so when you \
    are not sure of a fact."
 
@@ -364,7 +364,7 @@ let downloads ~sw ~clock ~folder ~refresh ~on_failure =
   in
   { fetch_of; download }
 
-(* Brain's settings, laid out as Games' are: the pages on the left, and on the
+(* Boffin's settings, laid out as Games' are: the pages on the left, and on the
    right the models as Bento's cards, or what the model is told. *)
 let settings_window ~sw ~folder ~icon ~installed ~refresh ~downloads ~note
     ~set_note ~chosen ~choose ~instructions ~set_instructions ~tunings
@@ -637,7 +637,7 @@ let settings_window ~sw ~folder ~icon ~installed ~refresh ~downloads ~note
       opened_instructions := R.untrack instructions;
       opened_tunings := R.untrack (fun () -> R.get tunings);
       <Window
-        title="Brain settings"
+        title="Boffin settings"
         size=(60., 36.)
         margin=No_spacing
         shortcuts=[ (Key.Escape, close) ]
@@ -684,7 +684,7 @@ let settings_window ~sw ~folder ~icon ~installed ~refresh ~downloads ~note
                 <Scroll document=false margin=No_spacing border=false>
                   <Column margin=Window_spacing spacing=(Ems 1.)>
                     <Paragraph>
-                      "Brain runs a model on this computer, offline. A bigger \
+                      "Boffin runs a model on this computer, offline. A bigger \
                        model answers better, and more slowly."
                     </Paragraph>
                     <Show when_=(String.length (R.get note) > 0)>
@@ -867,11 +867,11 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
   (* A conversation begun elsewhere, as in Spotty, carried on here as a new
      chat, kept as one asked here is. *)
   Program.on_message (fun _sender ~name fields ->
-      match Brain_client.Protocol.to_conversation ~what:name fields with
+      match Boffin_client.Protocol.to_conversation ~what:name fields with
       | Some messages when idle () -> (
           let turns =
             List.filter_map
-              (fun ({ role; text } : Brain_client.message) ->
+              (fun ({ role; text } : Boffin_client.message) ->
                 match role with
                 | User -> Some { Chats.speaker = Person; text }
                 | Assistant -> Some { Chats.speaker = Model; text }
@@ -1221,7 +1221,7 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
     </Match>
   in
   <Window
-    title="Brain"
+    title="Boffin"
     size=(52., 32.)
     margin=No_spacing
     document=true
@@ -1375,17 +1375,17 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
 
 let () =
   let home = Option.value (Sys.getenv_opt "HOME") ~default:"/boot/home" in
-  let folder = Filename.concat home "config/non-packaged/data/Brain/models" in
-  let chats_folder = Filename.concat home "config/settings/Brain/Chats" in
+  let folder = Filename.concat home "config/non-packaged/data/Boffin/models" in
+  let chats_folder = Filename.concat home "config/settings/Boffin/Chats" in
   let tz_offset_s =
     Option.value (Ptime_clock.current_tz_offset_s ()) ~default:0
   in
   Eio_main.run @@ fun env ->
   Eio.Switch.run @@ fun sw ->
-  App.main ~id:"application/x-vnd.sente-brain"
+  App.main ~id:"application/x-vnd.sente-boffin"
     ~about:
       {
-        name = "Brain";
+        name = "Boffin";
         version = "0.1.0";
         description =
           "Talk with a language model that runs on this computer, offline.\n\n\

@@ -1,6 +1,6 @@
 module Message = Guitype.Message
 
-let signature = "application/x-vnd.sente-brain-server"
+let signature = "application/x-vnd.sente-boffin-server"
 
 (* Each code is four characters, as a BMessage's is. *)
 let ask = "BKas"
@@ -65,7 +65,7 @@ let to_request ~what fields =
       else if String.equal what readiness then Some (Readiness id)
       else None
 
-let window_signature = "application/x-vnd.sente-brain"
+let window_signature = "application/x-vnd.sente-boffin"
 let carry_on = "BKcn"
 let of_conversation messages = (carry_on, List.map (fun m -> said m) messages)
 

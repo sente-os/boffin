@@ -1,4 +1,4 @@
-let model_file = Sys.getenv_opt "BRAIN_TEST_MODEL"
+let model_file = Sys.getenv_opt "BOFFIN_TEST_MODEL"
 
 let with_model f () =
   match model_file with

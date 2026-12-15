@@ -1,16 +1,16 @@
 (executable
- (name brain)
- (public_name brain)
- (package brain)
- (modules brain)
- (libraries brain_client guitype eio_main))
+ (name boffin)
+ (public_name boffin)
+ (package boffin)
+ (modules boffin)
+ (libraries boffin_client guitype eio_main))
 
 (executable
- (name brain_server)
- (modules brain_server)
+ (name boffin_server)
+ (modules boffin_server)
  (libraries
   service
-  brain_client
+  boffin_client
   engine
   models
   guitype
@@ -22,7 +22,7 @@
  (name window)
  (modules window sign status)
  (libraries
-  brain_client
+  boffin_client
   engine
   chats
   models

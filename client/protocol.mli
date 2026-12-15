@@ -1,9 +1,9 @@
-(** The messages programs and the Brain Kit's service send each other, as
+(** The messages programs and the Boffin Kit's service send each other, as
     {!Guitype.Program.send} carries them: a program asks, and the service
     answers with the answer's text, a part at a time, then with its end. *)
 
 val signature : string
-(** The service's: [application/x-vnd.sente-brain-server]. *)
+(** The service's: [application/x-vnd.sente-boffin-server]. *)
 
 (** Who said a message. *)
 type role = System | User | Assistant
@@ -25,13 +25,13 @@ val of_request : request -> string * Guitype.Message.t
 val to_request : what:string -> Guitype.Message.t -> request option
 (** The request in a message, or [None] if it is none. *)
 
-(** {1 Brain's window} *)
+(** {1 Boffin's window} *)
 
 val window_signature : string
-(** Brain's: [application/x-vnd.sente-brain]. *)
+(** Boffin's: [application/x-vnd.sente-boffin]. *)
 
 val of_conversation : message list -> string * Guitype.Message.t
-(** A conversation to carry on in Brain's window, as a new chat: its code and
+(** A conversation to carry on in Boffin's window, as a new chat: its code and
     fields. *)
 
 val to_conversation : what:string -> Guitype.Message.t -> message list option

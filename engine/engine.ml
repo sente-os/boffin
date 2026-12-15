@@ -33,7 +33,7 @@ let load ?(context_tokens = 4096)
   else begin
     if not (Atomic.exchange initialised true) then Llama.init ();
     match
-      Eio_unix.run_in_systhread ~label:"brain.load" (fun () ->
+      Eio_unix.run_in_systhread ~label:"boffin.load" (fun () ->
           Llama.load path ~context_tokens ~threads ~temperature ~seed)
     with
     | Some model -> Ok { model = Some model }
@@ -86,7 +86,7 @@ let respond t messages ~on_text =
             else
               let step = Array.sub tokens 0 prompt_step in
               let status =
-                Eio_unix.run_in_systhread ~label:"brain.read" (fun () ->
+                Eio_unix.run_in_systhread ~label:"boffin.read" (fun () ->
                     Llama.decode model step)
               in
               if status = aborted then Ok [||]
@@ -98,7 +98,7 @@ let respond t messages ~on_text =
             then Error (`Model Context_full)
             else
               let status =
-                Eio_unix.run_in_systhread ~label:"brain.decode" (fun () ->
+                Eio_unix.run_in_systhread ~label:"boffin.decode" (fun () ->
                     Llama.decode model tokens)
               in
               if status = aborted then begin
@@ -108,7 +108,7 @@ let respond t messages ~on_text =
               else if status <> 0 then Error (`Model (Decoding status))
               else
                 let token =
-                  Eio_unix.run_in_systhread ~label:"brain.sample" (fun () ->
+                  Eio_unix.run_in_systhread ~label:"boffin.sample" (fun () ->
                       Llama.sample model)
                 in
                 if Llama.is_end model token then begin

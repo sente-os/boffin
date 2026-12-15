@@ -1,8 +1,8 @@
-// What Haiku reads of the Brain Kit's service: its signature, the one
+// What Haiku reads of the Boffin Kit's service: its signature, the one
 // service/protocol.ml names; one copy at a time, so every program speaks
 // to the same; and no place in Deskbar, as it has no window.
 
-resource app_signature "application/x-vnd.sente-brain-server";
+resource app_signature "application/x-vnd.sente-boffin-server";
 
 resource app_flags B_SINGLE_LAUNCH | B_BACKGROUND_APP;
 
@@ -12,6 +12,6 @@ resource app_version {
 	minor  = 0,
 	variety = B_APPV_DEVELOPMENT,
 	internal = 0,
-	short_info = "Brain server",
+	short_info = "Boffin server",
 	long_info = "Answers Sente's programs with a language model on this computer."
 };

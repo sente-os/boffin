@@ -1,4 +1,4 @@
-(** The models Brain offers, and the ones on this computer. *)
+(** The models Boffin offers, and the ones on this computer. *)
 
 type t = {
   name : string;  (** As a person reads it: "Qwen3 1.7B". *)

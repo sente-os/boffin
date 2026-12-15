@@ -1,5 +1,5 @@
 module Answer = Service.Answer
-module Protocol = Brain_client.Protocol
+module Protocol = Boffin_client.Protocol
 module Worker = Service.Worker
 
 let conversation : Protocol.message list =
