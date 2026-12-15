@@ -338,7 +338,7 @@ type downloads = {
   download : Models.t -> unit;
 }
 
-let downloads ~sw ~clock ~folder ~refresh ~on_failure =
+let downloads ~sw ~web ~folder ~refresh ~on_failure =
   let fetching, set_fetching = R.create_signal [] in
   let fetch_of file = List.assoc_opt file (R.get fetching) in
   let download (m : Models.t) =
@@ -350,7 +350,7 @@ let downloads ~sw ~clock ~folder ~refresh ~on_failure =
               (List.map (fun (f, fetch) ->
                    if String.equal f m.file then (f, { fetched }) else (f, fetch)))
           in
-          let result = Models.install ~clock ~folder ~on_progress m in
+          let result = Models.install web ~folder ~on_progress m in
           R.update set_fetching
             (List.filter (fun (f, _) -> not (String.equal f m.file)));
           refresh ();
@@ -712,7 +712,7 @@ let settings_window ~sw ~folder ~icon ~installed ~refresh ~downloads ~note
         </Row>
       </Window>)
 
-let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
+let window ~sw ~web ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
   let installed, set_installed = R.create_signal (Models.installed folder) in
   let files () = R.get installed in
   let chosen, set_chosen = R.create_signal (List.nth_opt (files ()) 0) in
@@ -752,7 +752,7 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
   let note, set_note = R.create_signal "" in
   let settings_note, set_settings_note = R.create_signal "" in
   let downloads =
-    downloads ~sw ~clock ~folder ~refresh ~on_failure:(fun why ->
+    downloads ~sw ~web ~folder ~refresh ~on_failure:(fun why ->
         R.set set_note why;
         R.set set_settings_note why)
   in
@@ -1382,18 +1382,22 @@ let () =
   in
   Eio_main.run @@ fun env ->
   Eio.Switch.run @@ fun sw ->
-  App.main ~id:"application/x-vnd.sente-boffin"
-    ~about:
-      {
-        name = "Boffin";
-        version = "0.1.0";
-        description =
-          "Talk with a language model that runs on this computer, offline.\n\n\
-           Its models are run by llama.cpp, \u{a9} the ggml authors, under the \
-           MIT licence.";
-        maker = "Sente";
-        since = 2026;
-      }
-    (window ~sw
-       ~clock:(Eio.Stdenv.mono_clock env)
-       ~folder ~chats_folder ~now:Ptime_clock.now ~tz_offset_s)
+  let about =
+    {
+      App.name = "Boffin";
+      version = "0.1.0";
+      description =
+        "Talk with a language model that runs on this computer, offline.\n\n\
+         Its models are run by llama.cpp, \u{a9} the ggml authors, under the \
+         MIT licence.";
+      maker = "Sente";
+      since = 2026;
+    }
+  in
+  let clock = Eio.Stdenv.mono_clock env in
+  let web =
+    Guitype_web.create ~sw ~net:(Eio.Stdenv.net env) ~mono_clock:clock ~about
+  in
+  App.main ~id:"application/x-vnd.sente-boffin" ~about
+    (window ~sw ~web ~clock ~folder ~chats_folder ~now:Ptime_clock.now
+       ~tz_offset_s)

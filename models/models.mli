@@ -51,7 +51,7 @@ type error = [ `Model of string ]
 val error_to_string : error -> string
 
 val install :
-  clock:_ Eio.Time.Mono.t ->
+  Guitype_web.t ->
   folder:string ->
   on_progress:(int -> unit) ->
   t ->

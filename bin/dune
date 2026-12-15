@@ -28,6 +28,7 @@
   models
   prose
   guitype
+  guitype-web
   eio
   eio_main
   mtime

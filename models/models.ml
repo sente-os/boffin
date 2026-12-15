@@ -159,16 +159,15 @@ let rec make_folder folder =
     Sys.mkdir folder 0o755)
 
 (* Downloads [m] into [folder], checks it, and keeps it under its name. *)
-let fetch ~clock ~folder ~on_progress m =
+let fetch web ~folder ~on_progress m =
   let path = Filename.concat folder m.file in
   let fetching = path ^ ".fetching" in
   match
-    Guitype.Download.file
+    Guitype_web.download web
       ~timeout:Mtime.Span.(6 * hour)
-      ~on_progress:(Guitype.Download.progress ~mono_clock:clock on_progress)
-      ~url:m.url fetching
+      ~on_progress ~url:m.url fetching
   with
-  | Error e -> Error (`Model (Guitype.Download.error_to_string e))
+  | Error e -> Error (`Model (Guitype_web.error_to_string e))
   | Ok Not_found -> Error (`Model "the model is no longer offered there")
   | Ok Fetched ->
       let sum = Eio_unix.run_in_systhread (fun () -> sha256_of fetching) in
@@ -179,7 +178,7 @@ let fetch ~clock ~folder ~on_progress m =
         Sys.remove fetching;
         Error (`Model "the file fetched is not the model; it was not kept"))
 
-let install ~clock ~folder ~on_progress m =
+let install web ~folder ~on_progress m =
   match make_folder folder with
   | exception Sys_error message -> Error (`Model message)
   | () -> (
@@ -189,7 +188,7 @@ let install ~clock ~folder ~on_progress m =
             (`Model
                (Printf.sprintf "it needs %s free, and the disk has %s"
                   (size m.bytes) (size free)))
-      | Some _ | None -> fetch ~clock ~folder ~on_progress m)
+      | Some _ | None -> fetch web ~folder ~on_progress m)
 
 let remove ~folder file =
   match Sys.remove (Filename.concat folder file) with
