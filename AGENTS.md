@@ -23,7 +23,8 @@ models/   the models offered, each a GGUF file on Hugging Face with its
           SHA-256, and those in ~/config/non-packaged/data/Brain/models
 engine/   a model loaded and answering: llama_stubs.c over libllama, on
           Haiku; elsewhere/ a stand-in that loads nothing
-client/   brain-client, how a program asks the service: a session,
+client/   brain-client, which sends the service's messages, written in
+          README.md, for a program built with the Brain Kit: a session,
           streamed and cancelled; and the messages themselves, which
           guitype's Program carries; it never links llama.cpp
 service/  the service's queue, the one model loaded for the first and

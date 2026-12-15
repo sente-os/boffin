@@ -16,6 +16,8 @@ type request =
       (** Asks the model to answer the conversation. [id] is the program's own
           name for the request, which each answer carries back. *)
   | Stop of string  (** Stops the request of that id, asked or answering. *)
+  | Readiness of string
+      (** Asks whether the service can answer: whether it has a model. *)
 
 val of_request : request -> string * Guitype.Haiku.Message.t
 (** The request's code and fields. *)
@@ -30,6 +32,8 @@ type answer =
   | Done of string  (** The answer is whole, or was stopped. *)
   | Failed of { id : string; why : string }
       (** No answer, for the reason given, in a sentence. *)
+  | Ready of { id : string; ready : bool }
+      (** Whether the service can answer, to a [Readiness] of that id. *)
 
 val of_answer : answer -> string * Guitype.Haiku.Message.t
 val to_answer : what:string -> Guitype.Haiku.Message.t -> answer option

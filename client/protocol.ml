@@ -8,6 +8,8 @@ let stop = "BKst"
 let text = "BKtx"
 let done_ = "BKdn"
 let failed = "BKfl"
+let readiness = "BKrq"
+let ready = "BKrd"
 
 type role = System | User | Assistant
 type message = { role : role; text : string }
@@ -15,6 +17,7 @@ type message = { role : role; text : string }
 type request =
   | Ask of { id : string; messages : message list }
   | Stop of string
+  | Readiness of string
 
 let role_name : role -> string = function
   | System -> "system"
@@ -39,6 +42,7 @@ let of_request = function
                ))
              messages )
   | Stop id -> (stop, [ ("id", String id) ])
+  | Readiness id -> (readiness, [ ("id", String id) ])
 
 let string name fields =
   match Message.find name fields with String s :: _ -> Some s | _ -> None
@@ -61,18 +65,21 @@ let to_request ~what fields =
         | [] -> None
         | messages -> Some (Ask { id; messages })
       else if String.equal what stop then Some (Stop id)
+      else if String.equal what readiness then Some (Readiness id)
       else None
 
 type answer =
   | Text of { id : string; text : string }
   | Done of string
   | Failed of { id : string; why : string }
+  | Ready of { id : string; ready : bool }
 
 let of_answer = function
   | Text { id; text = t } ->
       (text, [ ("id", Message.String id); ("text", String t) ])
   | Done id -> (done_, [ ("id", String id) ])
   | Failed { id; why } -> (failed, [ ("id", String id); ("why", String why) ])
+  | Ready { id; ready = r } -> (ready, [ ("id", String id); ("ready", Bool r) ])
 
 let to_answer ~what fields =
   match string "id" fields with
@@ -83,4 +90,8 @@ let to_answer ~what fields =
       else if String.equal what done_ then Some (Done id)
       else if String.equal what failed then
         Option.map (fun why -> Failed { id; why }) (string "why" fields)
+      else if String.equal what ready then
+        match Message.find "ready" fields with
+        | Bool r :: _ -> Some (Ready { id; ready = r })
+        | _ -> None
       else None

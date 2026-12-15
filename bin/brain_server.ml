@@ -61,7 +61,7 @@ let engine ~folder : (Engine.t * bool) Worker.engine =
 (* Answers each request with its text, then its end; a program gone while
    its answer is written stops it. A request is named by the program's
    signature and its own id for it. *)
-let serve worker sender ~what fields =
+let serve ~folder worker sender ~what fields =
   let key id = Program.signature sender ^ "\n" ^ id in
   let send answer =
     let what, fields = Protocol.of_answer answer in
@@ -70,6 +70,11 @@ let serve worker sender ~what fields =
   match Protocol.to_request ~what fields with
   | None -> ()
   | Some (Stop id) -> Worker.stop worker ~key:(key id)
+  | Some (Readiness id) -> (
+      (* Asked as a program decides whether to offer what the model does,
+         at once, not after the answers queued. *)
+      match send (Ready { id; ready = Option.is_some (chosen ~folder) }) with
+      | Ok () | Error (`Undelivered _) -> ())
   | Some (Ask { id; messages }) ->
       Worker.ask worker ~key:(key id)
         (List.map to_engine messages)
@@ -107,4 +112,4 @@ let () =
         since = 2026;
       } (fun () ->
       App.on_quit App.quit;
-      Program.on_message (serve worker))
+      Program.on_message (serve ~folder worker))

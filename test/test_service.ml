@@ -16,7 +16,8 @@ let request =
       match r with
       | Ask { id; messages } ->
           Format.fprintf ppf "Ask %s (%d)" id (List.length messages)
-      | Stop id -> Format.fprintf ppf "Stop %s" id)
+      | Stop id -> Format.fprintf ppf "Stop %s" id
+      | Readiness id -> Format.fprintf ppf "Readiness %s" id)
     (fun a b ->
       match (a, b) with
       | Ask a, Ask b ->
@@ -25,8 +26,8 @@ let request =
                (fun (x : Protocol.message) (y : Protocol.message) ->
                  x.role = y.role && String.equal x.text y.text)
                a.messages b.messages
-      | Stop a, Stop b -> String.equal a b
-      | (Ask _ | Stop _), _ -> false)
+      | Stop a, Stop b | Readiness a, Readiness b -> String.equal a b
+      | (Ask _ | Stop _ | Readiness _), _ -> false)
 
 let answer =
   Alcotest.testable
@@ -34,13 +35,15 @@ let answer =
       match a with
       | Text { id; text } -> Format.fprintf ppf "Text %s %S" id text
       | Done id -> Format.fprintf ppf "Done %s" id
-      | Failed { id; why } -> Format.fprintf ppf "Failed %s %S" id why)
+      | Failed { id; why } -> Format.fprintf ppf "Failed %s %S" id why
+      | Ready { id; ready } -> Format.fprintf ppf "Ready %s %b" id ready)
     (fun a b ->
       match (a, b) with
       | Text a, Text b -> String.equal a.id b.id && String.equal a.text b.text
       | Done a, Done b -> String.equal a b
       | Failed a, Failed b -> String.equal a.id b.id && String.equal a.why b.why
-      | (Text _ | Done _ | Failed _), _ -> false)
+      | Ready a, Ready b -> String.equal a.id b.id && Bool.equal a.ready b.ready
+      | (Text _ | Done _ | Failed _ | Ready _), _ -> false)
 
 let requests_travel () =
   List.iter
@@ -49,7 +52,7 @@ let requests_travel () =
       Alcotest.(check (option request))
         "read back" (Some r)
         (Protocol.to_request ~what fields))
-    [ Ask { id = "1"; messages = conversation }; Stop "1" ]
+    [ Ask { id = "1"; messages = conversation }; Stop "1"; Readiness "2" ]
 
 let answers_travel () =
   List.iter
@@ -62,6 +65,8 @@ let answers_travel () =
       Text { id = "1"; text = "Tuesday" };
       Done "1";
       Failed { id = "1"; why = "No model is installed." };
+      Ready { id = "2"; ready = true };
+      Ready { id = "2"; ready = false };
     ]
 
 let what_is_no_request () =

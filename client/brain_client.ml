@@ -26,7 +26,7 @@ let hear t ~what fields =
       Option.iter
         (fun a -> ignore (Eio.Promise.try_resolve a.finish (Error why) : bool))
         (Hashtbl.find_opt t.asked id)
-  | None -> ()
+  | Some (Ready _) | None -> ()
 
 let connect () =
   let t = { asked = Hashtbl.create 4; last = 0 } in
