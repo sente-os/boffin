@@ -8,7 +8,15 @@
 (executable
  (name brain_server)
  (modules brain_server)
- (libraries service brain_client engine models guitype eio eio_main))
+ (libraries
+  service
+  brain_client
+  engine
+  models
+  guitype
+  guitype.haiku
+  eio
+  eio_main))
 
 (executable
  (name window)

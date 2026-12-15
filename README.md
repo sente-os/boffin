@@ -3,6 +3,7 @@
 A language model on this computer, offline, for any program on Haiku and
 air/OS to use. Its service, `brain_server`, answers every program from
 one model, which it loads when asked and unloads after five idle minutes.
+Uninstalled, it quits.
 Brain, its window, chats with the model.
 
 ## Asking it

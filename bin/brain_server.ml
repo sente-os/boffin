@@ -4,8 +4,10 @@
    that sends to it starts it. *)
 
 module App = Guitype.App
+module Haiku = Guitype_haiku
 module Program = Guitype.Program
 module Protocol = Brain_client.Protocol
+module Reactive = Guitype.Reactive
 module Worker = Service.Worker
 
 (* The model the service answers with, and whether it thinks first: the
@@ -93,6 +95,22 @@ let serve ~folder worker sender ~name fields =
           (* A program gone before its answer ended has nothing to tell. *)
           | Ok () | Error (`Undelivered _) -> ())
 
+(* The system leaves a program running when its package goes, and this one
+   would answer on for a Brain that is not there. A live query hears of each
+   change of packages, and no longer finds the program once it is gone; one
+   run from where it was built is never found, and stays. *)
+let quit_once_uninstalled () =
+  let programs =
+    Haiku.Query.live
+      ~volumes:[ "/boot/system"; "/boot/home/config" ]
+      (Const (Some (Printf.sprintf "BEOS:APP_SIG==%S" Protocol.signature)))
+  in
+  let found = ref false in
+  Reactive.create_effect (fun () ->
+      match Reactive.get programs with
+      | _ :: _ -> found := true
+      | [] -> if !found then App.quit ())
+
 let () =
   let home = Option.value (Sys.getenv_opt "HOME") ~default:"/boot/home" in
   let folder = Filename.concat home "config/non-packaged/data/Brain/models" in
@@ -113,4 +131,5 @@ let () =
         since = 2026;
       } (fun () ->
       App.on_quit App.quit;
+      quit_once_uninstalled ();
       Program.on_message (serve ~folder worker))
