@@ -47,6 +47,11 @@ let unload t =
       Llama.unload model
   | None -> ()
 
+let stop t = Option.iter Llama.stop t.model
+
+(* What llama_decode returns when it was aborted, as {!stop} has it. *)
+let aborted = 2
+
 type role = System | User | Assistant
 type message = { role : role; text : string }
 
@@ -54,6 +59,11 @@ let role_name = function
   | System -> "system"
   | User -> "user"
   | Assistant -> "assistant"
+
+(* The prompt is read this many tokens to a call: a call on a system thread
+   cannot be cancelled, so a long conversation read in one would keep Stop
+   waiting until it was all read. 64 still fills the processor's work. *)
+let prompt_step = 64
 
 let respond t messages ~on_text =
   match t.model with
@@ -65,9 +75,24 @@ let respond t messages ~on_text =
       let contents = Array.of_list (List.map (fun m -> m.text) messages) in
       match Llama.format model ~roles ~contents with
       | None -> Error (`Model No_chat_format)
-      | Some prompt ->
+      | Some prompt -> (
           Llama.clear model;
           let emit text = if String.length text > 0 then on_text text in
+          let rec read tokens =
+            let length = Array.length tokens in
+            if length <= prompt_step then Ok tokens
+            else if Llama.used model + length > Llama.context_size model then
+              Error (`Model Context_full)
+            else
+              let step = Array.sub tokens 0 prompt_step in
+              let status =
+                Eio_unix.run_in_systhread ~label:"brain.read" (fun () ->
+                    Llama.decode model step)
+              in
+              if status = aborted then Ok [||]
+              else if status <> 0 then Error (`Model (Decoding status))
+              else read (Array.sub tokens prompt_step (length - prompt_step))
+          in
           let rec next tokens pending =
             if Llama.used model + Array.length tokens > Llama.context_size model
             then Error (`Model Context_full)
@@ -76,7 +101,11 @@ let respond t messages ~on_text =
                 Eio_unix.run_in_systhread ~label:"brain.decode" (fun () ->
                     Llama.decode model tokens)
               in
-              if status <> 0 then Error (`Model (Decoding status))
+              if status = aborted then begin
+                emit pending;
+                Ok ()
+              end
+              else if status <> 0 then Error (`Model (Decoding status))
               else
                 let token =
                   Eio_unix.run_in_systhread ~label:"brain.sample" (fun () ->
@@ -93,4 +122,7 @@ let respond t messages ~on_text =
                   emit whole;
                   next [| token |] rest
           in
-          next (Llama.tokenize model prompt) "")
+          match read (Llama.tokenize model prompt) with
+          | Error _ as error -> error
+          | Ok [||] -> Ok ()
+          | Ok last -> next last ""))

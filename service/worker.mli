@@ -8,10 +8,11 @@ type 'model engine = {
     Engine.message list ->
     on_text:(string -> unit) ->
     (unit, string) result;
+  stop : 'model -> unit;
   unload : 'model -> unit;
 }
-(** The model: loading it, its answer to a conversation, and unloading it. Each
-    failure is a sentence. *)
+(** The model: loading it, its answer to a conversation, stopping that answer at
+    once, from another fiber, and unloading it. Each failure is a sentence. *)
 
 type t
 

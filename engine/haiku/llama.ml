@@ -23,6 +23,7 @@ external tokenize : t -> string -> token array = "brain_tokenize"
 external context_size : t -> int = "brain_context_size"
 external used : t -> int = "brain_used"
 external clear : t -> unit = "brain_clear"
+external stop : t -> unit = "brain_stop" [@@noalloc]
 external decode : t -> token array -> int = "brain_decode"
 external sample : t -> token = "brain_sample"
 external is_end : t -> token -> bool = "brain_is_end"

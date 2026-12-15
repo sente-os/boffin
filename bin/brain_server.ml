@@ -55,6 +55,7 @@ let engine ~folder : (Engine.t * bool) Worker.engine =
                match Service.Answer.add answer text with
                | "" -> ()
                | added -> on_text added)));
+    stop = (fun (model, _) -> Engine.stop model);
     unload = (fun (model, _) -> Engine.unload model);
   }
 

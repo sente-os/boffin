@@ -130,6 +130,7 @@ let engine log ?(fails = false) () : unit Worker.engine =
             on_text word)
           words;
         Ok ());
+    stop = (fun () -> log := "stop" :: !log);
     unload = (fun () -> log := "unload" :: !log);
   }
 
@@ -195,8 +196,8 @@ let a_request_is_stopped () =
   Worker.stop worker ~key:"none";
   Eio.Time.Mono.sleep_span mono_clock Mtime.Span.(1 * s);
   Alcotest.(check (list string))
-    "the answer cut short, the waiting one never begun"
-    [ "load"; "a:one"; "a done"; "b done"; "c:five"; "c done" ]
+    "the answer cut short, the model stopped, the waiting one never begun"
+    [ "load"; "a:one"; "stop"; "a done"; "b done"; "c:five"; "c done" ]
     (List.rev !log)
 
 let a_failed_load_fails_the_request () =

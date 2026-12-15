@@ -49,5 +49,11 @@ val respond :
   t -> message list -> on_text:(string -> unit) -> (unit, [> error ]) result
 (** [respond t messages ~on_text] writes the model's answer to [messages], in
     the model's own chat format, calling [on_text] with each part of it as it is
-    written, each whole characters, until the model ends it. Cancelling the
-    fiber stops it within a token, and the model stays loaded. *)
+    written, each whole characters, until the model ends it or {!stop} is
+    called. Cancelling the fiber stops it once the model's step under way ends,
+    and the model stays loaded. *)
+
+val stop : t -> unit
+(** Stops the answer being written at once, from any fiber or thread, even in
+    the middle of reading a long conversation: {!respond} returns [Ok ()] with
+    what was written. *)

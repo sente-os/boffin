@@ -12,9 +12,15 @@ let conversation lines question =
     (fun (line : line) ->
       match line.speaker with
       | Person -> Some { Engine.role = User; text = line.text }
-      | Model when String.length line.text > 0 ->
-          Some { Engine.role = Assistant; text = line.text }
-      | Model -> None)
+      | Model -> (
+          (* An answer goes back without its thinking, as the models' own
+             chat templates send it: the thinking is long, and the model reads
+             the whole conversation again before each answer. *)
+          match Engine.Reply.of_text line.text with
+          | (Answer text | Thought { answer = text; _ })
+            when not (String.equal text "") ->
+              Some { Engine.role = Assistant; text }
+          | Answer _ | Thought _ | Thinking _ -> None))
     lines
   @ [ { Engine.role = User; text = question } ]
 
@@ -952,6 +958,7 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
     match !stop with
     | Some resolver ->
         stop := None;
+        Option.iter (fun (_, _, engine) -> Engine.stop engine) !loaded;
         Eio.Promise.resolve resolver ()
     | None -> ()
   in

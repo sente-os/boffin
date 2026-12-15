@@ -5,6 +5,7 @@ type 'model engine = {
     Engine.message list ->
     on_text:(string -> unit) ->
     (unit, string) result;
+  stop : 'model -> unit;
   unload : 'model -> unit;
 }
 
@@ -19,14 +20,19 @@ type t = {
   requests : request Eio.Stream.t;
   waiting : (string, unit) Hashtbl.t;
   stopped : (string, unit) Hashtbl.t;
-  mutable answering : (string * unit Eio.Promise.u) option;
+  mutable answering : (string * (unit -> unit)) option;
 }
 
 let five_minutes = Mtime.Span.(5 * min)
 
 let answer t engine model request =
   let stopped, stop = Eio.Promise.create () in
-  t.answering <- Some (request.key, stop);
+  t.answering <-
+    Some
+      ( request.key,
+        fun () ->
+          engine.stop model;
+          ignore (Eio.Promise.try_resolve stop () : bool) );
   let result =
     Eio.Fiber.first
       (fun () -> engine.respond model request.messages ~on_text:request.on_text)
@@ -86,7 +92,6 @@ let ask t ~key messages ~on_text ~on_end =
 
 let stop t ~key =
   match t.answering with
-  | Some (answering, stop) when String.equal answering key ->
-      ignore (Eio.Promise.try_resolve stop () : bool)
+  | Some (answering, stop) when String.equal answering key -> stop ()
   | Some _ | None ->
       if Hashtbl.mem t.waiting key then Hashtbl.replace t.stopped key ()

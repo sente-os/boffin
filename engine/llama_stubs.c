@@ -21,6 +21,8 @@
 #include <string.h>
 
 #include <llama.h>
+#include <stdatomic.h>
+#include <stdbool.h>
 
 struct loaded {
   struct llama_model *model;
@@ -28,7 +30,14 @@ struct loaded {
   struct llama_batch_ext *batch;
   struct llama_sampler *sampler;
   const struct llama_vocab *vocab;
+  /* Set by brain_stop, from any thread, and read by llama.cpp as it
+     computes, which ends the decode under way at once. */
+  atomic_bool stopping;
 };
+
+static bool stop_wanted(void *data) {
+  return atomic_load(&((struct loaded *)data)->stopping);
+}
 
 static void free_loaded(struct loaded *l) {
   if (l == NULL)
@@ -107,6 +116,8 @@ value brain_load(value path, value context_tokens, value threads,
     context_params.n_batch = n_ctx;
     context_params.n_threads = n_threads;
     context_params.n_threads_batch = n_threads;
+    context_params.abort_callback = stop_wanted;
+    context_params.abort_callback_data = l;
     l->context = llama_init_from_model(l->model, context_params);
   }
   if (l->context != NULL)
@@ -196,8 +207,16 @@ value brain_used(value v) {
                  1);
 }
 
+value brain_stop(value v) {
+  struct loaded *l = Loaded_ptr(v);
+  if (l != NULL)
+    atomic_store(&l->stopping, true);
+  return Val_unit;
+}
+
 value brain_clear(value v) {
   struct loaded *l = Loaded_ptr(v);
+  atomic_store(&l->stopping, false);
   llama_memory_clear(llama_get_memory(l->context), true);
   llama_sampler_reset(l->sampler);
   return Val_unit;
