@@ -103,6 +103,16 @@ let rec blocks_at depth (b : Block.t) =
              match blocks_at (Some inner) (Block.List_item.block item) with
              | Item first :: rest when first.depth = inner && first.mark = "" ->
                  Item { first with mark } :: rest
+             (* An item with nothing in it is text that only looked like
+                one, as a year with a full stop after it does. *)
+             | [] ->
+                 let written =
+                   match Block.List'.type' list with
+                   | `Unordered marker -> String.make 1 marker
+                   | `Ordered (first, delimiter) ->
+                       Printf.sprintf "%d%c" (first + place) delimiter
+                 in
+                 [ Paragraph [ { style = plain; text = written } ] ]
              | rest -> Item { depth = inner; mark; runs = [] } :: rest)
            (Block.List'.items list))
   | _ -> []

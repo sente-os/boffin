@@ -818,7 +818,9 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
   in
   let open_chat (chat : Chats.t) =
     let id = ref 0 in
+    Hashtbl.reset thought;
     R.batch (fun () ->
+        R.set set_opened [];
         R.set set_current (Some chat);
         R.set set_note "";
         if List.exists (String.equal chat.model) (files ()) then
@@ -952,11 +954,13 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
     | None -> ()
   in
   let new_chat () =
-    if idle () then
+    if idle () then (
+      Hashtbl.reset thought;
       R.batch (fun () ->
+          R.set set_opened [];
           R.set set_current None;
           R.set set_lines [];
-          R.set set_note "")
+          R.set set_note ""))
   in
   let delete (chat : Chats.t) =
     let is_current () =
@@ -1143,8 +1147,7 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
       (if has_thinking () then [ Drawing.fill ink (Drawing.polygon triangle) ]
        else [])
       @ [
-          Drawing.text ink ~size:em
-            { x = left; y = mid +. (em *. 0.36) }
+          Drawing.text ink ~size:em { x = left; y = mid }
             (Option.value (label ()) ~default:"");
           Drawing.area
             { left = 0.; top = 0.; right = width; bottom = height }

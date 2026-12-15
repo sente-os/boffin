@@ -59,6 +59,11 @@ let tex () =
   check "nothing" "" "";
   check "a lone backslash" "" "\\"
 
+let numbers () =
+  check "a year alone is not a list" [ "p 2026." ] "2026.";
+  check "a bullet alone is not a list" [ "p -" ] "-";
+  check "a list keeps its numbers" [ "0 1. a" ] "1. a"
+
 let headings () =
   check "a heading and a rule"
     [ "h2 Names"; "rule"; "p End." ]
@@ -97,6 +102,7 @@ let () =
           Alcotest.test_case "half written" `Quick half_written;
           Alcotest.test_case "text" `Quick text;
           Alcotest.test_case "maths" `Quick maths;
+          Alcotest.test_case "numbers" `Quick numbers;
           Alcotest.test_case "tex" `Quick tex;
         ] );
     ]
