@@ -1,5 +1,5 @@
 #!/bin/bash
-NAME=brain VERSION=0.1.0 REVISION=49
+NAME=brain VERSION=0.1.0 REVISION=50
 SUMMARY="The Brain Kit, a language model on this computer"
 DESCRIPTION="Runs a language model on this computer's processor, offline, \
 for Sente's programs. Brain, its window, chats with a model; the command \

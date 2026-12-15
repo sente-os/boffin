@@ -108,7 +108,9 @@ let block_view (block : Prose.block R.accessor) =
     | Listing ->
         <Backdrop draw=code_box>
           <Column margin=Small>
-            <Paragraph spans=(spans (runs (R.get block)))>(text ())</Paragraph>
+            <Paragraph selectable=true spans=(spans (runs (R.get block)))>
+              (text ())
+            </Paragraph>
           </Column>
         </Backdrop>
     | Line -> <Separator />)
