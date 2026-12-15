@@ -9,16 +9,19 @@ let text = "BKtx"
 let done_ = "BKdn"
 let failed = "BKfl"
 
+type role = System | User | Assistant
+type message = { role : role; text : string }
+
 type request =
-  | Ask of { id : string; messages : Engine.message list }
+  | Ask of { id : string; messages : message list }
   | Stop of string
 
-let role_name : Engine.role -> string = function
+let role_name : role -> string = function
   | System -> "system"
   | User -> "user"
   | Assistant -> "assistant"
 
-let role_of_name : string -> Engine.role option = function
+let role_of_name : string -> role option = function
   | "system" -> Some System
   | "user" -> Some User
   | "assistant" -> Some Assistant
@@ -29,7 +32,7 @@ let of_request = function
       ( ask,
         ("id", Message.String id)
         :: List.map
-             (fun ({ role; text } : Engine.message) ->
+             (fun { role; text } ->
                ( "message",
                  Message.Message
                    [ ("role", String (role_name role)); ("text", String text) ]
@@ -40,7 +43,7 @@ let of_request = function
 let string name fields =
   match Message.find name fields with String s :: _ -> Some s | _ -> None
 
-let message : string * Message.value -> Engine.message option = function
+let message : string * Message.value -> message option = function
   | "message", Message fields -> (
       match
         (Option.bind (string "role" fields) role_of_name, string "text" fields)

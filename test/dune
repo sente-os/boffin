@@ -34,4 +34,9 @@
 (test
  (name test_service)
  (modules test_service)
- (libraries service engine guitype eio eio.mock mtime alcotest))
+ (libraries service brain_client engine guitype eio eio.mock mtime alcotest))
+
+(test
+ (name test_client)
+ (modules test_client)
+ (libraries brain_client guitype eio_main alcotest))

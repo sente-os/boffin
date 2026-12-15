@@ -5,7 +5,7 @@
 
 module App = Guitype.App
 module Program = Guitype.Program
-module Protocol = Service.Protocol
+module Protocol = Brain_client.Protocol
 module Worker = Service.Worker
 
 (* The model the service answers with, and whether it thinks first: the
@@ -28,6 +28,11 @@ let without_thinking : Engine.message list -> Engine.message list = function
   | { role = System; text } :: rest ->
       { role = System; text = text ^ "\n\n/no_think" } :: rest
   | messages -> { role = System; text = "/no_think" } :: messages
+
+let to_engine : Protocol.message -> Engine.message = function
+  | { role = System; text } -> { role = System; text }
+  | { role = User; text } -> { role = User; text }
+  | { role = Assistant; text } -> { role = Assistant; text }
 
 let engine ~folder : (Engine.t * bool) Worker.engine =
   {
@@ -66,7 +71,8 @@ let serve worker sender ~what fields =
   | None -> ()
   | Some (Stop id) -> Worker.stop worker ~key:(key id)
   | Some (Ask { id; messages }) ->
-      Worker.ask worker ~key:(key id) messages
+      Worker.ask worker ~key:(key id)
+        (List.map to_engine messages)
         ~on_text:(fun text ->
           match send (Text { id; text }) with
           | Ok () -> ()

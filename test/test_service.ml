@@ -1,8 +1,8 @@
 module Answer = Service.Answer
-module Protocol = Service.Protocol
+module Protocol = Brain_client.Protocol
 module Worker = Service.Worker
 
-let conversation : Engine.message list =
+let conversation : Protocol.message list =
   [
     { role = System; text = "Be brief." };
     { role = User; text = "Hello" };
@@ -22,7 +22,7 @@ let request =
       | Ask a, Ask b ->
           String.equal a.id b.id
           && List.equal
-               (fun (x : Engine.message) (y : Engine.message) ->
+               (fun (x : Protocol.message) (y : Protocol.message) ->
                  x.role = y.role && String.equal x.text y.text)
                a.messages b.messages
       | Stop a, Stop b -> String.equal a b

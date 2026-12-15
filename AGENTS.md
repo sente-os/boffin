@@ -23,8 +23,10 @@ models/   the models offered, each a GGUF file on Hugging Face with its
           SHA-256, and those in ~/config/non-packaged/data/Brain/models
 engine/   a model loaded and answering: llama_stubs.c over libllama, on
           Haiku; elsewhere/ a stand-in that loads nothing
-service/  the service's requests and answers, as messages between
-          programs; their queue, the one model loaded for the first and
+client/   brain.client, how a program asks the service: a session,
+          streamed and cancelled; and the messages themselves, which
+          guitype's Program carries; it never links llama.cpp
+service/  the service's queue, the one model loaded for the first and
           unloaded once idle; the answer without the model's thinking
 bin/      brain_server, the service, a background program others send
           their questions to; brain, the command, which asks it;
@@ -46,6 +48,7 @@ package/  its package's build; sente-os/packages builds it on Haiku
   nothing but the system.
 - libllama is called from one place, `engine/llama_stubs.c`; what takes
   long there lets go of the OCaml runtime.
-- Programs reach the model through the service alone, by messages to
-  `application/x-vnd.sente-brain-server`; only Brain's window runs the
-  engine itself, until it too asks the service.
+- Programs reach the model through the service alone, by `brain.client`;
+  only Brain's window runs the engine itself, until it too asks the
+  service. The client is the Brain Kit's, not guitype's: guitype carries
+  any program's messages and knows nothing of the model.

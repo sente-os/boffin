@@ -1,0 +1,4 @@
+(library
+ (name brain_client)
+ (public_name brain.client)
+ (libraries guitype eio))

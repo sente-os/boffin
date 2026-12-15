@@ -5,9 +5,14 @@
 val signature : string
 (** The service's: [application/x-vnd.sente-brain-server]. *)
 
+(** Who said a message. *)
+type role = System | User | Assistant
+
+type message = { role : role; text : string }
+
 (** What a program sends the service. *)
 type request =
-  | Ask of { id : string; messages : Engine.message list }
+  | Ask of { id : string; messages : message list }
       (** Asks the model to answer the conversation. [id] is the program's own
           name for the request, which each answer carries back. *)
   | Stop of string  (** Stops the request of that id, asked or answering. *)
