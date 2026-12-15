@@ -186,7 +186,8 @@ let picker ~name ~enabled ~on_press () =
   />
 
 (* Send, a round button with an arrow up, or Stop, with a square, while an
-   answer is written. *)
+   answer is written: in the link colour, Sente's accent, as Spotty's
+   selection and Cally's today are. *)
 type round = Send_it | Stop_it
 
 let round_button ~shown ~enabled ~on_press () =
@@ -194,8 +195,7 @@ let round_button ~shown ~enabled ~on_press () =
     let r = Float.min width height /. 2. in
     let c = { Drawing.x = width /. 2.; y = height /. 2. } in
     let fill =
-      if enabled () then Drawing.Highlight
-      else Mixed (Document, Document_text, 0.15)
+      if enabled () then Drawing.Link else Mixed (Document, Document_text, 0.15)
     in
     let ink = Drawing.Contrast fill in
     Drawing.fill fill (Drawing.circle c ~radius:r)
@@ -819,6 +819,21 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
   let writing () =
     match R.get state with Writing -> true | Idle | Loading -> false
   in
+  let busy () =
+    match R.get state with Loading | Writing -> true | Idle -> false
+  in
+  (* The spinner's ring, turned while the model loads or writes. *)
+  let turn, set_turn = R.create_signal 0. in
+  let turning = ref false in
+  R.create_effect (fun () ->
+      if busy () && not !turning then (
+        turning := true;
+        Eio.Fiber.fork ~sw (fun () ->
+            while R.untrack busy do
+              Eio.Time.Mono.sleep_span clock Mtime.Span.(33 * ms);
+              R.update set_turn (fun turn -> Float.rem (turn +. 0.03) 1.)
+            done;
+            turning := false)));
   (* A conversation begun elsewhere, as in Spotty, carried on here as a new
      chat, kept as one asked here is. *)
   Program.on_message (fun _sender ~what fields ->
@@ -1001,19 +1016,23 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
     | Model, Thinking thinking -> (
         match R.get state with
         | Idle -> (Some thinking, "_Stopped before it answered._")
-        | Loading | Writing -> (Some thinking, "_Thinking\u{2026}_"))
+        | Loading | Writing -> (Some thinking, ""))
     | Model, Thought { thinking; answer } -> (Some thinking, answer)
   in
+  (* A bubble is a pill: round at its ends while it is one line, and as
+     round at its corners as that when it is more. *)
   let bubble { Drawing.width; height; em; _ } =
     [
       Drawing.fill
         (Mixed (Document, Panel_text, 0.07))
-        (Drawing.rounded ~radius:em
+        (Drawing.rounded
+           ~radius:(Float.min (height /. 2.) (em *. 1.2))
            { left = 0.; top = 0.; right = width; bottom = height });
     ]
   in
   (* A bubble is as wide as its longest line, at about half an em a
      character, and 30 ems at most, where its text wraps. *)
+  let bubble_side = 0.9 in
   let bubble_width text =
     let em = Drawing.font_size () in
     let longest =
@@ -1022,7 +1041,7 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
         0.
         (String.split_on_char '\n' text)
     in
-    Float.min 30. ((longest /. em) +. 1.6)
+    Float.min 30. ((longest /. em) +. (bubble_side *. 2.) +. 0.6)
   in
   let surface { Drawing.width; height; _ } =
     [
@@ -1059,7 +1078,11 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
       | Chats.Person ->
           <Frame width=(Exactly (bubble_width (R.get line).text)) align=Right>
             <Backdrop draw=bubble>
-              <Column margin=Small>
+              <Column
+                margin_top=Small
+                margin_bottom=Small
+                margin_left=(Ems bubble_side)
+                margin_right=(Ems bubble_side)>
                 <Paragraph>(R.get line).text</Paragraph>
               </Column>
             </Backdrop>
@@ -1076,12 +1099,15 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
             <Match value=(snd (shown (R.get line)) = "")>
               (function
               | true ->
-                  let text () =
-                    match R.get state with
-                    | Idle -> ""
-                    | Loading | Writing -> "\u{2026}"
-                  in
-                  <Paragraph spans=(muted (text ()))>(text ())</Paragraph>
+                  <Show when_=(busy ())>
+                    (fun () ->
+                      <Row spacing=Small>
+                        <Spinner turn=(R.get turn) />
+                        <Paragraph spans=(muted "Thinking\u{2026}")>
+                          "Thinking\u{2026}"
+                        </Paragraph>
+                      </Row>)
+                  </Show>
               | false -> answer (fun () -> snd (shown (R.get line))))
             </Match>
           </Column>)
