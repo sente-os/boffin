@@ -30,17 +30,14 @@ let role_of_name : string -> role option = function
   | "assistant" -> Some Assistant
   | _ -> None
 
+let said { role; text } : string * Message.value =
+  ( "message",
+    Message.Message [ ("role", String (role_name role)); ("text", String text) ]
+  )
+
 let of_request = function
   | Ask { id; messages } ->
-      ( ask,
-        ("id", Message.String id)
-        :: List.map
-             (fun { role; text } ->
-               ( "message",
-                 Message.Message
-                   [ ("role", String (role_name role)); ("text", String text) ]
-               ))
-             messages )
+      (ask, ("id", Message.String id) :: List.map said messages)
   | Stop id -> (stop, [ ("id", String id) ])
   | Readiness id -> (readiness, [ ("id", String id) ])
 
@@ -67,6 +64,17 @@ let to_request ~what fields =
       else if String.equal what stop then Some (Stop id)
       else if String.equal what readiness then Some (Readiness id)
       else None
+
+let window_signature = "application/x-vnd.sente-brain"
+let carry_on = "BKcn"
+let of_conversation messages = (carry_on, List.map (fun m -> said m) messages)
+
+let to_conversation ~what fields =
+  if not (String.equal what carry_on) then None
+  else
+    match List.filter_map message fields with
+    | [] -> None
+    | messages -> Some messages
 
 type answer =
   | Text of { id : string; text : string }

@@ -23,6 +23,13 @@ and ready, as Games offers an emulator only where its package is.
 | `BKfl` | the service | `id`, `why` | No answer, and why, in a sentence. |
 | `BKst` | a program | `id` | Stop that answer. |
 
+Brain's window, `application/x-vnd.sente-brain`, takes one message,
+which starts it if it is not running:
+
+| Code | Fields | What it says |
+|---|---|---|
+| `BKcn` | `message`, as in `BKas` | Carry on this conversation, as a new chat. |
+
 `id` is the program's own name for its request; the service answers to
 the program that sent it, which a program on guitype hears with
 `Program.on_message ~from:"application/x-vnd.sente-brain-server"`. An

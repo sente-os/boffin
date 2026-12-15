@@ -25,6 +25,19 @@ val of_request : request -> string * Guitype.Haiku.Message.t
 val to_request : what:string -> Guitype.Haiku.Message.t -> request option
 (** The request in a message, or [None] if it is none. *)
 
+(** {1 Brain's window} *)
+
+val window_signature : string
+(** Brain's: [application/x-vnd.sente-brain]. *)
+
+val of_conversation : message list -> string * Guitype.Haiku.Message.t
+(** A conversation to carry on in Brain's window, as a new chat: its code and
+    fields. *)
+
+val to_conversation :
+  what:string -> Guitype.Haiku.Message.t -> message list option
+(** The conversation in a message, or [None] if it is none. *)
+
 (** What the service sends back. *)
 type answer =
   | Text of { id : string; text : string }

@@ -819,6 +819,35 @@ let window ~sw ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
   let writing () =
     match R.get state with Writing -> true | Idle | Loading -> false
   in
+  (* A conversation begun elsewhere, as in Spotty, carried on here as a new
+     chat, kept as one asked here is. *)
+  Program.on_message (fun _sender ~what fields ->
+      match Brain_client.Protocol.to_conversation ~what fields with
+      | Some messages when idle () -> (
+          let turns =
+            List.filter_map
+              (fun ({ role; text } : Brain_client.message) ->
+                match role with
+                | User -> Some { Chats.speaker = Person; text }
+                | Assistant -> Some { Chats.speaker = Model; text }
+                | System -> None)
+              messages
+          in
+          match turns with
+          | { speaker = Person; text = question } :: _ ->
+              let chat =
+                {
+                  (Chats.create ~started:(now ())
+                     ~model:(Option.value (R.get chosen) ~default:"")
+                     ~question)
+                  with
+                  turns;
+                }
+              in
+              open_chat chat;
+              keep chat
+          | { speaker = Model; _ } :: _ | [] -> ())
+      | Some _ | None -> ());
   let typed () = String.length (String.trim (R.get draft).text) > 0 in
   let send () =
     match R.get chosen with

@@ -69,6 +69,18 @@ let answers_travel () =
       Ready { id = "2"; ready = false };
     ]
 
+let a_conversation_travels () =
+  let what, fields = Protocol.of_conversation conversation in
+  Alcotest.(check (option request))
+    "read back"
+    (Some (Ask { id = ""; messages = conversation }))
+    (Option.map
+       (fun messages -> Protocol.Ask { id = ""; messages })
+       (Protocol.to_conversation ~what fields));
+  Alcotest.(check (option request))
+    "not a request" None
+    (Protocol.to_request ~what fields)
+
 let what_is_no_request () =
   let check name what fields =
     Alcotest.(check (option request))
@@ -212,6 +224,8 @@ let () =
           Alcotest.test_case "requests travel" `Quick requests_travel;
           Alcotest.test_case "answers travel" `Quick answers_travel;
           Alcotest.test_case "what is no request" `Quick what_is_no_request;
+          Alcotest.test_case "a conversation travels" `Quick
+            a_conversation_travels;
         ] );
       ( "answer",
         [
