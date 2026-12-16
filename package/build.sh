@@ -1,5 +1,5 @@
 #!/bin/bash
-NAME=boffin VERSION=0.1.0 REVISION=54
+NAME=boffin VERSION=0.1.0 REVISION=1
 SUMMARY="The Boffin Kit, a language model on this computer"
 DESCRIPTION="Runs a language model on this computer's processor, offline, \
 for Sente's programs. Boffin, its window, chats with a model; the command \
