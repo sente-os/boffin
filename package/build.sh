@@ -4,6 +4,7 @@ SUMMARY="The Boffin Kit, a language model on this computer"
 DESCRIPTION="Runs a language model on this computer's processor, offline, \
 for Sente's programs. Boffin, its window, chats with a model; the command \
 boffin asks its service, which answers every program."
+CATEGORIES="systemandutilities"
 LICENSE="MIT" COPYRIGHT="2026 Sente"
 HOMEPAGE="https://getsente.io"
 . "$(dirname "$0")/../lib.sh"
