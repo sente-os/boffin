@@ -39,4 +39,4 @@ MENU=$STAGE$PREFIX/data/deskbar/menu/Applications
 mkdir -p "$MENU"
 ln -s ../../../../apps/Boffin "$MENU/Boffin"
 
-create_package lib:libgmp
+create_package
