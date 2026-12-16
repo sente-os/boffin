@@ -1,11 +1,11 @@
-OPAM := opam exec --switch=brain --
+OPAM := opam exec --switch=boffin --
 
 .PHONY: setup build test lint
 
 setup:
-	@opam switch list --short | grep -qx brain || opam switch create brain --empty -y
-	opam repo add open-opam https://github.com/open-opam/opam-repository.git --switch=brain --rank=1
-	opam install . --switch=brain --deps-only --with-test --with-dev-setup -y
+	@opam switch list --short | grep -qx boffin || opam switch create boffin --empty -y
+	opam repo add open-opam https://github.com/open-opam/opam-repository.git --switch=boffin --rank=1
+	opam install . --switch=boffin --deps-only --with-test --with-dev-setup -y
 
 build:
 	$(OPAM) dune build @all

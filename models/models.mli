@@ -1,4 +1,4 @@
-(** The models Brain offers, and the ones on this computer. *)
+(** The models Boffin offers, and the ones on this computer. *)
 
 type t = {
   name : string;  (** As a person reads it: "Qwen3 1.7B". *)
@@ -51,7 +51,7 @@ type error = [ `Model of string ]
 val error_to_string : error -> string
 
 val install :
-  clock:_ Eio.Time.Mono.t ->
+  Guitype_web.t ->
   folder:string ->
   on_progress:(int -> unit) ->
   t ->

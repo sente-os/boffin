@@ -24,6 +24,11 @@ val tokenize : t -> string -> token array
 val context_size : t -> int
 val used : t -> int
 val clear : t -> unit
+
+val stop : t -> unit
+(** Ends the decode under way at once, from any thread, and every decode after
+    it until {!clear}. *)
+
 val decode : t -> token array -> int
 val sample : t -> token
 val is_end : t -> token -> bool

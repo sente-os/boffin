@@ -1,0 +1,6 @@
+// What Haiku reads of the command boffin: a copy for each question, and no
+// place in Deskbar while it waits for the answer.
+
+resource app_signature "application/x-vnd.sente-boffin-command";
+
+resource app_flags B_MULTIPLE_LAUNCH | B_BACKGROUND_APP;

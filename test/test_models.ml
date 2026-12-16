@@ -33,7 +33,7 @@ let sizes () =
     (List.map Models.size [ 1_107_409_472; 2_497_276_032; 397_808_192 ])
 
 let installed () =
-  let folder = Filename.temp_dir "brain" "models" in
+  let folder = Filename.temp_dir "boffin" "models" in
   List.iter
     (fun name -> Out_channel.with_open_bin (Filename.concat folder name) ignore)
     [ "b.gguf"; "a.gguf"; "notes.txt"; "a.gguf.3.part" ];

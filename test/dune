@@ -1,32 +1,50 @@
 (test
  (name test_models)
+ (package boffin)
  (modules test_models)
  (libraries models alcotest))
 
 (test
  (name test_prose)
+ (package boffin)
  (modules test_prose)
  (libraries prose alcotest))
 
 (test
  (name test_chats)
+ (package boffin)
  (modules test_chats)
  (libraries chats ptime alcotest))
 
 (test
  (name test_reply)
+ (package boffin)
  (modules test_reply)
  (libraries engine alcotest))
 
 (test
  (name test_utf8)
+ (package boffin)
  (modules test_utf8)
  (libraries engine alcotest qcheck-core qcheck-alcotest))
 
-; Needs a model: BRAIN_TEST_MODEL names its file, on a system llama.cpp is
+; Needs a model: BOFFIN_TEST_MODEL names its file, on a system llama.cpp is
 ; built for.
 
 (test
  (name test_engine)
+ (package boffin)
  (modules test_engine)
- (libraries engine eio eio_main alcotest))
+ (libraries engine eio eio_main mtime alcotest))
+
+(test
+ (name test_service)
+ (package boffin)
+ (modules test_service)
+ (libraries service boffin_client engine guitype eio eio.mock mtime alcotest))
+
+(test
+ (name test_client)
+ (modules test_client)
+ (package boffin-client)
+ (libraries boffin_client guitype eio_main alcotest))

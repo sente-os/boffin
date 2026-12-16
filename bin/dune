@@ -1,21 +1,39 @@
 (executable
- (name brain)
- (public_name brain)
- (modules brain)
- (libraries engine eio_main))
+ (name boffin)
+ (public_name boffin)
+ (package boffin)
+ (modules boffin)
+ (libraries boffin_client guitype eio_main))
+
+(executable
+ (name boffin_server)
+ (modules boffin_server)
+ (libraries
+  service
+  boffin_client
+  engine
+  models
+  guitype
+  guitype.haiku
+  eio
+  eio_main))
 
 (executable
  (name window)
- (modules window)
+ (modules window sign status)
  (libraries
+  boffin_client
   engine
   chats
   models
   prose
   guitype
+  guitype-web
   eio
   eio_main
+  mtime
   ptime
-  ptime.clock.os)
+  ptime.clock.os
+  unix)
  (preprocess
   (pps ppx_guitype)))

@@ -3,7 +3,7 @@ type token = int
 
 let available = true
 
-external init : unit -> unit = "brain_init"
+external init : unit -> unit = "boffin_init"
 
 external load :
   string ->
@@ -11,19 +11,20 @@ external load :
   threads:int ->
   temperature:float ->
   seed:int ->
-  t option = "brain_load"
+  t option = "boffin_load"
 
-external unload : t -> unit = "brain_unload"
+external unload : t -> unit = "boffin_unload"
 
 external format :
   t -> roles:string array -> contents:string array -> string option
-  = "brain_format"
+  = "boffin_format"
 
-external tokenize : t -> string -> token array = "brain_tokenize"
-external context_size : t -> int = "brain_context_size"
-external used : t -> int = "brain_used"
-external clear : t -> unit = "brain_clear"
-external decode : t -> token array -> int = "brain_decode"
-external sample : t -> token = "brain_sample"
-external is_end : t -> token -> bool = "brain_is_end"
-external piece : t -> token -> string = "brain_piece"
+external tokenize : t -> string -> token array = "boffin_tokenize"
+external context_size : t -> int = "boffin_context_size"
+external used : t -> int = "boffin_used"
+external clear : t -> unit = "boffin_clear"
+external stop : t -> unit = "boffin_stop" [@@noalloc]
+external decode : t -> token array -> int = "boffin_decode"
+external sample : t -> token = "boffin_sample"
+external is_end : t -> token -> bool = "boffin_is_end"
+external piece : t -> token -> string = "boffin_piece"

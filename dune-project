@@ -1,5 +1,5 @@
 (lang dune 3.19)
-(name brain)
+(name boffin)
 
 (implicit_transitive_deps false)
 
@@ -12,9 +12,9 @@
 (license MIT)
 
 (source
- (github sente-os/brain))
+ (github sente-os/boffin))
 
-; Brain's window is written in mlx, OCaml with tags (opam's mlx), which
+; Boffin's window is written in mlx, OCaml with tags (opam's mlx), which
 ; ppx_guitype turns into calls on guitype's components.
 
 (dialect
@@ -28,9 +28,9 @@
    (run mlx-pp %{input-file}))))
 
 (package
- (name brain)
+ (name boffin)
  (allow_empty)
- (synopsis "The Brain Kit: a language model on the computer itself, for Haiku and air/OS")
+ (synopsis "The Boffin Kit: a language model on the computer itself, for Haiku and air/OS")
  (depends
   (ocaml
    (>= 5.5))
@@ -40,12 +40,16 @@
    (>= 1.5))
   (guitype
    (and
-    (>= 0.5.0)
-    (< 0.6.0)))
+    (>= 0.6.0)
+    (< 0.7.0)))
+  (guitype-web
+   (and
+    (>= 0.6.0)
+    (< 0.7.0)))
   (ppx_guitype
    (and
-    (>= 0.5.0)
-    (< 0.6.0)))
+    (>= 0.6.0)
+    (< 0.7.0)))
   (mlx
    (>= 0.12))
   (cmarkit
@@ -54,6 +58,10 @@
    (>= 1.2.0))
   (ptime
    (>= 1.1.0))
+  (boffin-client
+   (= :version))
+  (mtime
+   (>= 2.1.0))
   (alcotest
    (and
     :with-test
@@ -87,3 +95,28 @@
     :with-dev-setup
     (>= 1.6.0)
     (< 2.0.0)))))
+
+(package
+ (name boffin-client)
+ (synopsis "How a program asks the Boffin Kit's model, on Haiku and air/OS")
+ (depends
+  (ocaml
+   (>= 5.5))
+  (eio
+   (>= 1.5))
+  (guitype
+   (and
+    (>= 0.6.0)
+    (< 0.7.0)))
+  (guitype-web
+   (and
+    (>= 0.6.0)
+    (< 0.7.0)))
+  (eio_main
+   (and
+    :with-test
+    (>= 1.5)))
+  (alcotest
+   (and
+    :with-test
+    (>= 1.9.1)))))

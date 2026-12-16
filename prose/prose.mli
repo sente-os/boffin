@@ -1,5 +1,7 @@
 (** A model's answer, its Markdown read into the blocks a window lays out. *)
 
+module Tex = Tex
+
 type style = { bold : bool; italic : bool; code : bool }
 
 type run = { style : style; text : string }
