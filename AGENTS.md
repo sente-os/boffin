@@ -33,7 +33,7 @@ bin/      boffin_server, the service, a background program others send
           their questions to; boffin, the command, which asks it;
           window.mlx, Boffin, the window that chats with a model, on guitype
 test/     tests
-package/  its package's build; sente-os/packages builds it on Haiku
+package/  its package's build; sente-os/packages builds it on Linux
   ports/llama_cpp/  llama.cpp's static libraries, built first, which the
                     program is linked with
 ```
