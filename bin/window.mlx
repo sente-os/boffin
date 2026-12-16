@@ -312,6 +312,10 @@ type page = Instructions_page | Models_page | Model_page of string
    hand. *)
 type card = { file : string; model : Models.t option }
 
+(* The program's file, whose icon it wears: Deskbar starts it by a link in its
+   menu, which has none. *)
+let program = Unix.realpath Sys.executable_name
+
 let default_instructions =
   "You are Boffin, an assistant that runs offline on this computer, which runs \
    Haiku, an operating system. Answer plainly and briefly, and say so when you \
@@ -1037,11 +1041,7 @@ let window ~sw ~web ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
         :: List.map
              (fun (chat : Chats.t) ->
                Sidebar.Entry
-                 {
-                   icon = File Sys.executable_name;
-                   text = chat.title;
-                   value = chat;
-                 })
+                 { icon = File program; text = chat.title; value = chat })
              chats)
       (Chats.grouped ~now:(now ()) ~tz_offset_s (R.get chats))
   in
@@ -1284,9 +1284,7 @@ let window ~sw ~web ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
                   <Column margin=Window_spacing spacing=Default>
                     <Glue />
                     <Row>
-                      <Glue />
-                      <Icon size=64. source=(File Sys.executable_name) />
-                      <Glue />
+                      <Glue /> <Icon size=64. source=(File program) /> <Glue />
                     </Row>
                     <Heading align=Center>title</Heading>
                     <Label truncate=true align=Center>hint</Label>
@@ -1365,8 +1363,8 @@ let window ~sw ~web ~clock ~folder ~chats_folder ~now ~tz_offset_s () =
       </Column>
     </Split>
   </Window>;
-  settings_window ~sw ~folder ~icon:Sys.executable_name ~installed:files
-    ~refresh ~downloads ~note:settings_note ~set_note:set_settings_note
+  settings_window ~sw ~folder ~icon:program ~installed:files ~refresh ~downloads
+    ~note:settings_note ~set_note:set_settings_note
     ~chosen:(fun () -> R.get chosen)
     ~choose:(fun file -> if idle () then R.set set_chosen (Some file))
     ~instructions:(fun () -> R.get instructions)

@@ -33,6 +33,7 @@
   eio_main
   mtime
   ptime
-  ptime.clock.os)
+  ptime.clock.os
+  unix)
  (preprocess
   (pps ppx_guitype)))
