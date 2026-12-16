@@ -1,12 +1,37 @@
-# The Boffin Kit
+# Boffin
 
-A language model on this computer, offline, for any program on Haiku and
-air/OS to use. Its service, `boffin_server`, answers every program from
-one model, which it loads when asked and unloads after five idle minutes.
-Uninstalled, it quits.
-Boffin, its window, chats with the model.
+A language model on your own computer, for [Haiku](https://www.haiku-os.org) and [air/OS](https://airos.works).
+Offline: what you write never leaves it.
 
-## Asking it
+[![ci](https://img.shields.io/github/actions/workflow/status/sente-os/boffin/ci.yml?branch=main&label=ci)](https://github.com/sente-os/boffin/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/sente-os/boffin?label=release)](https://github.com/sente-os/boffin/releases)
+[![licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+![Haiku and air/OS](https://img.shields.io/badge/for-Haiku%20%C2%B7%20air%2FOS-f2cb5c)
+
+## Features
+
+- **A chat window**: Boffin, whose conversations are kept between runs.
+- **Private**: going online is for downloading a model alone.
+- **For every program**: the Boffin Kit's service answers any program from one model.
+- **Out of the way**: the service loads the model when asked, and unloads it after five idle minutes.
+
+## Install
+
+On Haiku, 64-bit Intel or AMD:
+
+```sh
+pkgman add-repo https://pkg.getsente.io/haiku/x86_64
+pkgman install boffin
+```
+
+On air/OS, 64-bit ARM:
+
+```sh
+pkgman add-repo https://pkg.getsente.io/airos/arm64
+pkgman install boffin
+```
+
+## For programs
 
 A program asks by messages to the service's signature,
 `application/x-vnd.sente-boffin-server`, as it would ask any of Haiku's
@@ -40,3 +65,16 @@ while its answer is written stops it.
 A program built with the Boffin Kit can take its client, the opam package
 `boffin-client`, which sends these for it: a session, streamed, stopped
 when its fiber is cancelled.
+
+## Contributing
+
+See [AGENTS.md](AGENTS.md).
+
+## Credits
+
+Models are run by [llama.cpp](https://github.com/ggml-org/llama.cpp), © the ggml
+authors, under the MIT licence.
+
+## Licence
+
+MIT, copyright Sente. See [LICENSE](LICENSE).
