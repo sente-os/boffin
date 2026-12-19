@@ -1,0 +1,15 @@
+(library
+ (name boffin_screens)
+ (libraries
+  logs
+  boffin_client
+  engine
+  chats
+  models
+  prose
+  guitype
+  eio
+  mtime
+  ptime)
+ (preprocess
+  (pps ppx_guitype)))

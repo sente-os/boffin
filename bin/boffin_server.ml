@@ -65,7 +65,7 @@ let engine ~folder : (Engine.t * bool) Worker.engine =
    its answer is written stops it. A request is named by the program's
    signature and its own id for it. *)
 let serve ~folder worker sender ~name fields =
-  let key id = Program.id sender ^ "\n" ^ id in
+  let key id = Option.value ~default:"" (Program.id sender) ^ "\n" ^ id in
   let send answer =
     let what, fields = Protocol.of_answer answer in
     Program.reply sender ~name:what fields
@@ -123,7 +123,7 @@ let () =
     ~about:
       {
         name = "Boffin server";
-        version = "0.1.0";
+        version = "0.2.0";
         description =
           "Answers Sente's programs with a language model that runs on this \
            computer, offline.";

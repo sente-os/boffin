@@ -93,11 +93,21 @@ type error = [ `Storage of string ]
 
 let error_to_string (`Storage reason) = reason
 
+(* In milliseconds: a message's float is of 32 bits, so a time in one is up to
+   a minute out, and chats begun together lose their order. *)
+let milliseconds instant =
+  Int64.of_float (Float.round (Ptime.to_float_s instant *. 1000.))
+
+(* Boffin 0.1.0 wrote a float. *)
+let started_of_value = function
+  | Message.Int64 ms -> Ptime.of_float_s (Int64.to_float ms /. 1000.)
+  | Message.Float seconds -> Ptime.of_float_s seconds
+  | String _ | Int32 _ | Bool _ | Rect _ | Message _ -> None
+
 let to_message chat =
   [
     ("title", Message.String chat.title);
-    ( "started",
-      Message.Float (Ptime.Span.to_float_s (Ptime.to_span chat.started)) );
+    ("started", Message.Int64 (milliseconds chat.started));
     ("model", Message.String chat.model);
   ]
   @ List.map
@@ -130,21 +140,18 @@ let of_message id message =
   in
   match
     ( string "title" message,
-      Message.find "started" message,
+      List.find_map started_of_value (Message.find "started" message),
       string "model" message )
   with
-  | Some title, Message.Float started :: _, Some model -> (
-      match Ptime.of_float_s started with
-      | Some started ->
-          Some
-            {
-              id;
-              title;
-              started;
-              model;
-              turns = List.filter_map turn (Message.find "turn" message);
-            }
-      | None -> None)
+  | Some title, Some started, Some model ->
+      Some
+        {
+          id;
+          title;
+          started;
+          model;
+          turns = List.filter_map turn (Message.find "turn" message);
+        }
   | _ -> None
 
 let read_all folder =
@@ -170,6 +177,7 @@ let write folder chat =
   | Error (`Storage reason) -> Error (`Storage reason)
 
 let remove folder chat =
-  match Sys.remove (Filename.concat folder chat.id) with
+  let path = Filename.concat folder chat.id in
+  match if Sys.file_exists path then Sys.remove path with
   | () -> Ok ()
   | exception Sys_error reason -> Error (`Storage reason)

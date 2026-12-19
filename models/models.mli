@@ -50,8 +50,16 @@ type error = [ `Model of string ]
 
 val error_to_string : error -> string
 
+type download =
+  ?timeout:Mtime.Span.t ->
+  ?on_progress:(int -> unit) ->
+  url:string ->
+  string ->
+  (Guitype_web.outcome, Guitype_web.error) result
+(** Fetches the address into the file, as {!Guitype_web.download} does. *)
+
 val install :
-  Guitype_web.t ->
+  download:download ->
   folder:string ->
   on_progress:(int -> unit) ->
   t ->

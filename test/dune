@@ -2,19 +2,19 @@
  (name test_models)
  (package boffin)
  (modules test_models)
- (libraries models alcotest))
+ (libraries models guitype guitype-web eio_main alcotest))
 
 (test
  (name test_prose)
  (package boffin)
  (modules test_prose)
- (libraries prose alcotest))
+ (libraries prose guitype alcotest))
 
 (test
  (name test_chats)
  (package boffin)
  (modules test_chats)
- (libraries chats ptime alcotest))
+ (libraries chats guitype.haiku ptime alcotest))
 
 (test
  (name test_reply)
@@ -48,3 +48,25 @@
  (modules test_client)
  (package boffin-client)
  (libraries boffin_client guitype eio_main alcotest))
+
+; The window, on a screen that is text.
+
+(test
+ (name test_screens)
+ (package boffin)
+ (modules test_screens)
+ (libraries
+  boffin_screens
+  boffin_client
+  engine
+  chats
+  models
+  guitype
+  guitype-web
+  eio
+  eio.mock
+  eio.unix
+  eio_main
+  mtime
+  ptime
+  alcotest))
