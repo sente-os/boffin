@@ -1,9 +1,8 @@
 #!/bin/bash
-NAME=boffin VERSION=0.1.0 REVISION=1
-SUMMARY="The Boffin Kit, a language model on this computer"
-DESCRIPTION="Runs a language model on this computer's processor, offline, \
-for Sente's programs. Boffin, its window, chats with a model; the command \
-boffin asks its service, which answers every program."
+NAME=boffin VERSION=0.2.0 REVISION=1
+SUMMARY="A local AI assistant"
+DESCRIPTION="Chat with a language model that runs on your own computer, \
+offline. Other apps can use it too, through a shared system service."
 CATEGORIES="systemandutilities"
 LICENSE="MIT" COPYRIGHT="2026 Sente"
 HOMEPAGE="https://getsente.io"

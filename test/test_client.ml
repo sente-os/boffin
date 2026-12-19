@@ -2,7 +2,11 @@ module App = Guitype.App
 module Headless = Guitype.Headless
 module Session = Boffin_client.Session
 
+(* Where Boffin is installed, the message starts its service, which answers. *)
+let installed = Sys.file_exists "/boot/system/bin/boffin_server"
+
 let no_service_is_an_error () =
+  if installed then Alcotest.skip ();
   Eio_main.run @@ fun _env ->
   let answered = ref None in
   Headless.run

@@ -67,6 +67,72 @@ let tunings () =
        (Models.of_file "Qwen3-1.7B-Q4_K_M.gguf")
     = Some true)
 
+(* A model five bytes long. *)
+let tiny : Models.t =
+  {
+    name = "Tiny";
+    about = "";
+    file = "tiny.gguf";
+    url = "https://models.example/tiny.gguf";
+    bytes = 5;
+    sha256 = "9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4";
+    thinks = false;
+  }
+
+(* What the folder holds once the download of [model] ends so. *)
+let installing ?(model = tiny) name download expected ~left =
+  Eio_main.run @@ fun _env ->
+  let folder =
+    Filename.concat (Filename.temp_dir "boffin" "install") "models"
+  in
+  let result = Models.install ~download ~folder ~on_progress:ignore model in
+  Alcotest.(check (result unit string))
+    name expected
+    (Result.map_error Models.error_to_string result);
+  let files = Array.to_list (Sys.readdir folder) in
+  List.iter (fun file -> Sys.remove (Filename.concat folder file)) files;
+  Sys.rmdir folder;
+  Sys.rmdir (Filename.dirname folder);
+  Alcotest.(check (list string)) (name ^ ": the folder") left files
+
+let comes text ?timeout:_ ?on_progress:_ ~url path =
+  Alcotest.(check string) "its address" tiny.url url;
+  Out_channel.with_open_bin path (fun file ->
+      Out_channel.output_string file text);
+  Ok Guitype_web.Fetched
+
+let install () =
+  installing "whole" (comes "model") (Ok ()) ~left:[ "tiny.gguf" ];
+  installing "another file" (comes "modem")
+    (Error "the file fetched is not the model; it was not kept") ~left:[];
+  installing "cut short" (comes "mod")
+    (Error "the file fetched is not the model; it was not kept") ~left:[];
+  installing "none there"
+    (fun ?timeout:_ ?on_progress:_ ~url:_ _path -> Ok Guitype_web.Not_found)
+    (Error "the model is no longer offered there") ~left:[];
+  installing "the network gone"
+    (fun ?timeout:_ ?on_progress:_ ~url:_ _path -> Error (`Download "reset"))
+    (Error "the download failed: reset") ~left:[]
+
+(* What a disk has free is told on Haiku alone. *)
+let no_room () =
+  match Guitype.Files.free_space (Filename.get_temp_dir_name ()) with
+  | None -> Alcotest.skip ()
+  | Some _ ->
+      Eio_main.run @@ fun _env ->
+      let folder = Filename.temp_dir "boffin" "install" in
+      let result =
+        Models.install ~folder ~on_progress:ignore { tiny with bytes = max_int }
+          ~download:(fun ?timeout:_ ?on_progress:_ ~url:_ _path ->
+            Alcotest.fail "fetched with no room for it")
+      in
+      Sys.rmdir folder;
+      Alcotest.(check bool)
+        "says what it needs" true
+        (match result with
+        | Error (`Model why) -> String.starts_with ~prefix:"it needs " why
+        | Ok () -> false)
+
 let () =
   Alcotest.run "models"
     [
@@ -77,5 +143,7 @@ let () =
           Alcotest.test_case "sizes" `Quick sizes;
           Alcotest.test_case "installed" `Quick installed;
           Alcotest.test_case "tunings" `Quick tunings;
+          Alcotest.test_case "installed if it is the model" `Quick install;
+          Alcotest.test_case "not begun without room" `Quick no_room;
         ] );
     ]

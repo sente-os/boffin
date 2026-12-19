@@ -30,7 +30,7 @@
 (package
  (name boffin)
  (allow_empty)
- (synopsis "The Boffin Kit: a language model on the computer itself, for Haiku and air/OS")
+ (synopsis "A local AI assistant for Haiku")
  (depends
   (ocaml
    (>= 5.5))
@@ -40,16 +40,16 @@
    (>= 1.5))
   (guitype
    (and
-    (>= 0.6.0)
-    (< 0.7.0)))
+    (>= 0.7.0)
+    (< 0.8.0)))
   (guitype-web
    (and
-    (>= 0.6.0)
-    (< 0.7.0)))
+    (>= 0.7.0)
+    (< 0.8.0)))
   (ppx_guitype
    (and
-    (>= 0.6.0)
-    (< 0.7.0)))
+    (>= 0.7.0)
+    (< 0.8.0)))
   (mlx
    (>= 0.12))
   (cmarkit
@@ -60,6 +60,8 @@
    (>= 1.1.0))
   (boffin-client
    (= :version))
+  (logs
+   (>= 0.7.0))
   (mtime
    (>= 2.1.0))
   (alcotest
@@ -98,7 +100,7 @@
 
 (package
  (name boffin-client)
- (synopsis "How a program asks the Boffin Kit's model, on Haiku and air/OS")
+ (synopsis "How a program asks the Boffin Kit's model, on Haiku")
  (depends
   (ocaml
    (>= 5.5))
@@ -106,12 +108,12 @@
    (>= 1.5))
   (guitype
    (and
-    (>= 0.6.0)
-    (< 0.7.0)))
+    (>= 0.7.0)
+    (< 0.8.0)))
   (guitype-web
    (and
-    (>= 0.6.0)
-    (< 0.7.0)))
+    (>= 0.7.0)
+    (< 0.8.0)))
   (eio_main
    (and
     :with-test

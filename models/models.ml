@@ -158,27 +158,35 @@ let rec make_folder folder =
     make_folder (Filename.dirname folder);
     Sys.mkdir folder 0o755)
 
+type download =
+  ?timeout:Mtime.Span.t ->
+  ?on_progress:(int -> unit) ->
+  url:string ->
+  string ->
+  (Guitype_web.outcome, Guitype_web.error) result
+
 (* Downloads [m] into [folder], checks it, and keeps it under its name. *)
-let fetch web ~folder ~on_progress m =
+let fetch ~(download : download) ~folder ~on_progress m =
   let path = Filename.concat folder m.file in
   let fetching = path ^ ".fetching" in
   match
-    Guitype_web.download web
-      ~timeout:Mtime.Span.(6 * hour)
-      ~on_progress ~url:m.url fetching
+    download ~timeout:Mtime.Span.(6 * hour) ~on_progress ~url:m.url fetching
   with
   | Error e -> Error (`Model (Guitype_web.error_to_string e))
   | Ok Not_found -> Error (`Model "the model is no longer offered there")
-  | Ok Fetched ->
-      let sum = Eio_unix.run_in_systhread (fun () -> sha256_of fetching) in
-      if String.equal sum m.sha256 then (
-        Sys.rename fetching path;
-        Ok ())
-      else (
-        Sys.remove fetching;
-        Error (`Model "the file fetched is not the model; it was not kept"))
+  | Ok Fetched -> (
+      match
+        let sum = Eio_unix.run_in_systhread (fun () -> sha256_of fetching) in
+        let is_whole = String.equal sum m.sha256 in
+        if is_whole then Sys.rename fetching path else Sys.remove fetching;
+        is_whole
+      with
+      | true -> Ok ()
+      | false ->
+          Error (`Model "the file fetched is not the model; it was not kept")
+      | exception Sys_error why -> Error (`Model why))
 
-let install web ~folder ~on_progress m =
+let install ~download ~folder ~on_progress m =
   match make_folder folder with
   | exception Sys_error message -> Error (`Model message)
   | () -> (
@@ -188,7 +196,7 @@ let install web ~folder ~on_progress m =
             (`Model
                (Printf.sprintf "it needs %s free, and the disk has %s"
                   (size m.bytes) (size free)))
-      | Some _ | None -> fetch web ~folder ~on_progress m)
+      | Some _ | None -> fetch ~download ~folder ~on_progress m)
 
 let remove ~folder file =
   match Sys.remove (Filename.concat folder file) with

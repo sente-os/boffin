@@ -59,6 +59,45 @@ let grouping () =
          (Chats.age_heading a, List.map (fun (c : Chats.t) -> c.id) chats))
        groups)
 
+(* Haiku keeps a message's float in 32 bits, which is what [write] then [read]
+   make of one. *)
+let in_a_file =
+  List.map (function
+    | name, Guitype_haiku.Message.Float f ->
+        ( name,
+          Guitype_haiku.Message.Float Int32.(float_of_bits (bits_of_float f)) )
+    | field -> field)
+
+let kept () =
+  let first = at 2026 12 14 9 in
+  let later =
+    Option.value ~default:first (Ptime.add_span first (Ptime.Span.of_int_s 25))
+  in
+  let begun started =
+    let chat = Chats.create ~started ~model:"m.gguf" ~question:"Hello" in
+    Option.map
+      (fun (c : Chats.t) -> Ptime.to_rfc3339 c.started)
+      (Chats.of_message chat.id (in_a_file (Chats.to_message chat)))
+  in
+  let check name expected started =
+    Alcotest.(check (option string)) name (Some expected) (begun started)
+  in
+  check "a chat" "2026-12-14T09:00:00-00:00" first;
+  check "one begun 25 seconds later" "2026-12-14T09:00:25-00:00" later
+
+let removed () =
+  let folder = Filename.temp_dir "boffin" "chats" in
+  Fun.protect ~finally:(fun () -> Sys.rmdir folder) @@ fun () ->
+  let chat = Chats.create ~started:now ~model:"m.gguf" ~question:"Hello" in
+  let removes what =
+    Alcotest.(check (result unit string))
+      what (Ok ())
+      (Result.map_error Chats.error_to_string (Chats.remove folder chat))
+  in
+  removes "one never kept";
+  Out_channel.with_open_bin (Filename.concat folder chat.id) ignore;
+  removes "one kept"
+
 let () =
   Alcotest.run "chats"
     [
@@ -68,5 +107,7 @@ let () =
           Alcotest.test_case "ages" `Quick ages;
           Alcotest.test_case "time zones" `Quick time_zones;
           Alcotest.test_case "grouping" `Quick grouping;
+          Alcotest.test_case "kept" `Quick kept;
+          Alcotest.test_case "removed" `Quick removed;
         ] );
     ]

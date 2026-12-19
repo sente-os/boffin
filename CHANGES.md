@@ -1,5 +1,33 @@
 # Changes
 
+## 0.2.0 (2026-12-19)
+
+Answers are laid out as pages are, and no chat is lost in silence.
+
+### New
+
+- An answer is laid out as Sente's Markdown lays out a page: lists close
+  together, quotes, tables, ticked tasks, and links that open.
+- Words selected in an answer are copied with Alt+C, across its paragraphs.
+
+### Fixed
+
+- A chat that could not be kept, as on a full disk, is said not to be.
+- Boffin ends with its window: it went on unseen while it downloaded a model or
+  asked a question, and could not be opened again till then. What it was
+  answering is kept as far as it went.
+- A conversation sent by Spotty while Boffin answers another is kept among the
+  chats, where it was lost.
+- A model removed lets go of its memory and its room on the disk at once, and
+  one tuned while it loads is loaded again as tuned.
+- A chat deleted while its model loads is not answered, and one that was never
+  kept can be deleted.
+- The page and the settings no longer ask for a model, or tell of a download
+  that failed, once the model is there.
+- A question of more than one line is no longer cut in its bubble.
+- Chats begun within two minutes of each other stay in order, the newest
+  first, when Boffin is opened again.
+
 ## 0.1.0 (2026-12-16)
 
 First public release.

@@ -37,6 +37,13 @@ type error = [ `Storage of string ]
 
 val error_to_string : error -> string
 
+val to_message : t -> Guitype_haiku.Message.t
+(** The chat as its file holds it, without its [id], which is the file's name.
+*)
+
+val of_message : string -> Guitype_haiku.Message.t -> t option
+(** The chat of that [id] a message holds; [None] if it holds no chat. *)
+
 val read_all : string -> t list
 (** The chats kept in the folder; a file that is no chat is passed over. *)
 
@@ -44,4 +51,4 @@ val write : string -> t -> (unit, [> error ]) result
 (** Keeps the chat in the folder, in place of what it held of it. *)
 
 val remove : string -> t -> (unit, [> error ]) result
-(** Takes the chat's file out of the folder. *)
+(** Takes the chat's file out of the folder, if it was ever kept there. *)

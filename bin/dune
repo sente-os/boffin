@@ -20,20 +20,15 @@
 
 (executable
  (name window)
- (modules window sign status)
+ (modules window)
  (libraries
-  boffin_client
+  boffin_screens
   engine
   chats
   models
-  prose
   guitype
   guitype-web
   eio
   eio_main
-  mtime
-  ptime
   ptime.clock.os
-  unix)
- (preprocess
-  (pps ppx_guitype)))
+  unix))
