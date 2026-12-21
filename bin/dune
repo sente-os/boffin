@@ -3,13 +3,14 @@
  (public_name boffin)
  (package boffin)
  (modules boffin)
- (libraries boffin_client guitype eio_main))
+ (libraries boffin_client version guitype eio_main))
 
 (executable
  (name boffin_server)
  (modules boffin_server)
  (libraries
   service
+  version
   boffin_client
   engine
   models
@@ -23,6 +24,7 @@
  (modules window)
  (libraries
   boffin_screens
+  version
   engine
   chats
   models

@@ -1,5 +1,5 @@
 #!/bin/bash
-NAME=boffin VERSION=0.2.1 REVISION=1
+NAME=boffin VERSION=0.2.2 REVISION=1
 SUMMARY="A local AI assistant"
 DESCRIPTION="Chat with a language model that runs on your own computer, \
 offline. Other apps can use it too, through a shared system service."

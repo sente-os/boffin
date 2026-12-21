@@ -30,7 +30,7 @@ let () =
   let about =
     {
       App.name = "Boffin";
-      version = "0.2.0";
+      version = Version.number;
       description =
         "Talk with a language model that runs on this computer, offline.\n\n\
          Its models are run by llama.cpp, \u{a9} the ggml authors, under the \
