@@ -1,5 +1,13 @@
 # Changes
 
+## 0.2.2 (2026-12-21)
+
+About names the version that is installed.
+
+### Fixed
+
+- About shows the version that is installed: it showed the one before.
+
 ## 0.2.1 (2026-12-21)
 
 A model is not told the date before each chat.

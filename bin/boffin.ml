@@ -13,7 +13,7 @@ let ask question =
         ~about:
           {
             name = "boffin";
-            version = "0.2.0";
+            version = Version.number;
             description = usage;
             maker = "Sente";
             since = 2026;

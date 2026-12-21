@@ -123,7 +123,7 @@ let () =
     ~about:
       {
         name = "Boffin server";
-        version = "0.2.0";
+        version = Version.number;
         description =
           "Answers Sente's programs with a language model that runs on this \
            computer, offline.";
