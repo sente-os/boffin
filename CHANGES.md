@@ -1,5 +1,16 @@
 # Changes
 
+## 0.2.1 (2026-12-21)
+
+A model is not told the date before each chat.
+
+### Fixed
+
+- A model is no longer told the date before each chat, which it took as said
+  by the person and answered: Gemma greeted every chat with it.
+- The message box is drawn as the system's own field.
+- Text stands in the middle of its buttons and fields, whatever its font.
+
 ## 0.2.0 (2026-12-19)
 
 Answers are laid out as pages are, and no chat is lost in silence.
