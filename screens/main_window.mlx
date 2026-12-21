@@ -345,13 +345,11 @@ let default_instructions =
    Haiku, an operating system. Answer plainly and briefly, and say so when you \
    are not sure of a fact."
 
-(* What a model is told before the chat: the person's instructions, the
-   day, which it cannot know, and, for a model that thinks first, not to when
-   its settings say so. *)
-let instructions_for ~instructions ~today ~no_think =
+(* What a model is told before the chat: the person's instructions and, for
+   a model that thinks first, not to when its settings say so. *)
+let instructions_for ~instructions ~no_think =
   let parts =
     (match String.trim instructions with "" -> [] | text -> [ text ])
-    @ [ "Today is " ^ today ^ "." ]
     @ if no_think then [ "/no_think" ] else []
   in
   [ { Engine.role = System; text = String.concat "\n\n" parts } ]
@@ -508,9 +506,7 @@ let settings_window ~folder ~icon ~installed ~refresh ~downloads ~note ~set_note
     in
     <Column margin=Window_spacing spacing=Default>
       <Heading>"Instructions"</Heading>
-      <Label truncate=true>
-        "Every model is told this before each chat, with today\u{2019}s date."
-      </Label>
+      <Label truncate=true>"Every model is told this before each chat."</Label>
       <Frame width=Fill height=Fill>
         <Text_area
           field=true
@@ -952,7 +948,6 @@ let make ~mono_clock ~engine ~chats:(kept : chats) ~outside ~folder ~icon ~now
         let question = String.trim (R.get draft).text in
         let asked =
           instructions_for ~instructions:(R.get instructions)
-            ~today:(Locale.date (now ()))
             ~no_think:
               ((match Models.of_file file with
                  | Some m -> m.thinks
@@ -1149,28 +1144,10 @@ let make ~mono_clock ~engine ~chats:(kept : chats) ~outside ~folder ~icon ~now
     in
     Float.min 30. ((longest /. em) +. (bubble_side *. 2.) +. 0.6)
   in
-  let surface { Drawing.width; height; _ } =
+  let composer { Drawing.width; height; _ } =
     [
-      Drawing.fill Document
-        (Drawing.rounded
-           { left = 0.; top = 0.; right = width; bottom = height });
-    ]
-  in
-  let bar { Drawing.width; height; _ } =
-    [
-      Drawing.fill Panel
-        (Drawing.rounded
-           { left = 0.; top = 0.; right = width; bottom = height });
-    ]
-  in
-  let composer { Drawing.width; height; em; _ } =
-    let box =
-      Drawing.rounded ~radius:em
-        { left = 0.5; top = 0.5; right = width -. 0.5; bottom = height -. 0.5 }
-    in
-    [
-      Drawing.fill Document box;
-      Drawing.stroke (Mixed (Document, Panel_text, 0.25)) ~width:1. box;
+      Drawing.field Document
+        { left = 0.; top = 0.; right = width; bottom = height };
     ]
   in
   let status_row (line : line R.accessor) =
@@ -1320,7 +1297,6 @@ let make ~mono_clock ~engine ~chats:(kept : chats) ~outside ~folder ~icon ~now
     title="Boffin"
     size=(52., 32.)
     margin=No_spacing
-    document=true
     on_close=App.quit
     on_settings=settings
     shortcuts=[ (Escape, stop_writing) ]
@@ -1367,13 +1343,13 @@ let make ~mono_clock ~engine ~chats:(kept : chats) ~outside ~folder ~icon ~now
           on_menu=chat_menu
         />
       </Frame>
-      <Column spacing=No_spacing>
+      <Column margin=Window_spacing spacing=Default>
         <Frame width=Fill height=Fill>
           <Match value=(List.is_empty (R.get lines))>
             (function
             | true ->
                 let without_model () = List.is_empty (files ()) in
-                <Backdrop draw=surface>
+                <Backdrop draw=composer>
                   <Column margin=Window_spacing spacing=Default>
                     <Glue />
                     <Row>
@@ -1394,7 +1370,7 @@ let make ~mono_clock ~engine ~chats:(kept : chats) ~outside ~folder ~icon ~now
                   </Column>
                 </Backdrop>
             | false ->
-                <Scroll border=false follow=true>
+                <Scroll follow=true>
                   <Frame width=Fill valign=Top>
                     <Column margin=Window_spacing spacing=Default>
                       <For
@@ -1408,50 +1384,46 @@ let make ~mono_clock ~engine ~chats:(kept : chats) ~outside ~folder ~icon ~now
                 </Scroll>)
           </Match>
         </Frame>
-        <Separator />
-        <Backdrop draw=bar>
-          <Column margin=Window_spacing spacing=Small>
-            <Show when_=(String.length (R.get note) > 0)>
-              (fun () -> <Label truncate=true align=Center>(R.get note)</Label>)
-            </Show>
-            <Backdrop draw=composer>
-              <Column margin=Small spacing=Small>
-                <Frame width=Fill>composer_field</Frame>
-                <Row>
-                  (compose_button ~enabled:idle
-                     ~on_press:(fun () -> new_chat ())
-                     ())
-                  (picker
-                     ~name:(fun () ->
-                       match R.get chosen with
-                       | Some file -> Models.name_of_file file
-                       | None -> (
-                           match
-                             List.find_map
-                               (fun (m : Models.t) ->
-                                 Option.map
-                                   (fun { fetched; _ } -> (m, fetched))
-                                   (downloads.fetch_of m.file))
-                               Models.catalogue
-                           with
-                           | Some (m, fetched) ->
-                               "Installing " ^ m.name ^ ", "
-                               ^ Models.size fetched ^ " of "
-                               ^ Models.size m.bytes
-                           | None -> "Install a model"))
-                     ~enabled:idle ~on_press:pick_model ())
-                  <Glue />
-                  (round_button
-                     ~shown:(fun () -> if writing () then Stop_it else Send_it)
-                     ~enabled:(fun () -> writing () || (idle () && typed ()))
-                     ~on_press:(function
-                       | Send_it -> send () | Stop_it -> stop_writing ())
-                     ())
-                </Row>
-              </Column>
-            </Backdrop>
-          </Column>
-        </Backdrop>
+        <Column spacing=Small>
+          <Show when_=(String.length (R.get note) > 0)>
+            (fun () -> <Label truncate=true align=Center>(R.get note)</Label>)
+          </Show>
+          <Backdrop draw=composer>
+            <Column margin=Small spacing=Small>
+              <Frame width=Fill>composer_field</Frame>
+              <Row>
+                (compose_button ~enabled:idle
+                   ~on_press:(fun () -> new_chat ())
+                   ())
+                (picker
+                   ~name:(fun () ->
+                     match R.get chosen with
+                     | Some file -> Models.name_of_file file
+                     | None -> (
+                         match
+                           List.find_map
+                             (fun (m : Models.t) ->
+                               Option.map
+                                 (fun { fetched; _ } -> (m, fetched))
+                                 (downloads.fetch_of m.file))
+                             Models.catalogue
+                         with
+                         | Some (m, fetched) ->
+                             "Installing " ^ m.name ^ ", " ^ Models.size fetched
+                             ^ " of " ^ Models.size m.bytes
+                         | None -> "Install a model"))
+                   ~enabled:idle ~on_press:pick_model ())
+                <Glue />
+                (round_button
+                   ~shown:(fun () -> if writing () then Stop_it else Send_it)
+                   ~enabled:(fun () -> writing () || (idle () && typed ()))
+                   ~on_press:(function
+                     | Send_it -> send () | Stop_it -> stop_writing ())
+                   ())
+              </Row>
+            </Column>
+          </Backdrop>
+        </Column>
       </Column>
     </Split>
   </Window>;

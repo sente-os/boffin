@@ -782,13 +782,10 @@ let not_removed =
 (* Settings. *)
 
 let instructs =
-  test "the model is told the person's instructions, and the day"
+  test "the model is told the person's instructions"
     ~instructions:"Answer in verse." (fun t ->
       let told what instructions =
-        Alcotest.(check string)
-          what
-          (instructions ^ "\n\nToday is " ^ Guitype.Locale.date now ^ ".")
-          (told_first t)
+        Alcotest.(check string) what instructions (told_first t)
       in
       answered t "One?" "First.";
       told "the person's" "Answer in verse.";
