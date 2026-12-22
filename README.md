@@ -2,22 +2,26 @@
 
 **A local AI assistant for [Haiku](https://www.haiku-os.org).**
 
-Boffin runs language models on your own computer. Once a model is downloaded,
-it works offline: nothing you write is sent anywhere, and your conversations
-are kept on your computer. Other apps can use the same model, through a shared
-system service.
+Boffin lets you chat with Gemma, Llama, Qwen and other AI models on your own
+computer. Download the one you like, and from then on it needs no internet:
+nothing you write is sent anywhere.
 
 [![ci](https://img.shields.io/github/actions/workflow/status/sente-os/boffin/ci.yml?branch=main&label=ci)](https://github.com/sente-os/boffin/actions/workflows/ci.yml)
 [![release](https://img.shields.io/github/v/release/sente-os/boffin?label=release)](https://github.com/sente-os/boffin/releases)
 [![licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 ![For Haiku](https://img.shields.io/badge/for-Haiku-f2cb5c)
 
+<p align="center"><img src="https://raw.githubusercontent.com/sente-os/packages/main/registry/boffin/screenshot-1.png" width="820" alt="A chat in Boffin: what to see in Greenwich, how to get there, and a question put into French"></p>
+
 ## Features
 
-- **A chat window**: Boffin, whose conversations are kept between runs.
-- **Private**: going online is for downloading a model alone.
-- **For every app**: the Boffin Kit's service answers any app from one model, by [its messages](client/README.md).
-- **Out of the way**: the service loads the model when asked, and unloads it after five idle minutes.
+- **Works with [Spotty](https://github.com/sente-os/spotty) out of the box**: press Alt+Space, ask, and read the answer right there.
+- **Your choice of model**: a small one answers sooner, a bigger one better.
+- **Answers the way you like them**: write your instructions once, and they hold in every chat.
+
+Models small enough for a home computer make mistakes, so check what matters.
+
+<p align="center"><img src="https://raw.githubusercontent.com/sente-os/packages/main/registry/boffin/screenshot-2.png" width="820" alt="The models Boffin offers: one on this computer, the others to download"></p>
 
 ## Install
 
@@ -37,7 +41,8 @@ pkgman install boffin
 
 ## Contributing
 
-See [AGENTS.md](AGENTS.md).
+See [AGENTS.md](AGENTS.md). To put questions to Boffin's model from an app of your
+own, see [its messages](client/README.md).
 
 ## Credits
 
