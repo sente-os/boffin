@@ -26,7 +26,7 @@ engine/   a model loaded and answering: llama_stubs.c over libllama, on
 prose/    an answer's Markdown and maths read and laid out, as Sente's
           Markdown does a document's page
 client/   boffin-client, which sends the service's messages, written in
-          README.md, for a program built with the Boffin Kit: a session,
+          its README.md, for a program built with the Boffin Kit: a session,
           streamed and cancelled; and the messages themselves, which
           guitype's Program carries; it never links llama.cpp
 service/  the service's queue, the one model loaded for the first and
