@@ -340,10 +340,12 @@ type page = Instructions_page | Models_page | Model_page of string
    hand. *)
 type card = { file : string; model : Models.t option }
 
+(* No name and no call for doubt: a small model signed as Boffin what it
+   wrote for the person, and ended right answers with "I'm unsure". *)
 let default_instructions =
-  "You are Boffin, an assistant that runs offline on this computer, which runs \
-   Haiku, an operating system. Answer plainly and briefly, and say so when you \
-   are not sure of a fact."
+  "Answer plainly and briefly. When asked to write something, write it in the \
+   person's own voice, ready to use, with nothing to fill in. This computer \
+   runs Haiku, an operating system, and you run offline on it."
 
 (* What a model is told before the chat: the person's instructions and, for
    a model that thinks first, not to when its settings say so. *)

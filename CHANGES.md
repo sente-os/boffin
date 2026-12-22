@@ -1,5 +1,13 @@
 # Changes
 
+## Unreleased
+
+### Fixed
+
+- What Boffin tells a model first no longer gives it Boffin's name or asks it
+  to doubt itself: a small model signed what it wrote for you as Boffin, left
+  blanks for you to fill in, and ended right answers with "I'm unsure".
+
 ## 0.2.2 (2026-12-21)
 
 About names the version that is installed.
