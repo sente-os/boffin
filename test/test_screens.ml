@@ -798,7 +798,7 @@ let instructs =
       answered t "Two?" "Second.";
       Alcotest.(check bool)
         "Boffin's own" true
-        (String.starts_with ~prefix:"You are Boffin" (told_first t));
+        (String.starts_with ~prefix:"Answer plainly and briefly." (told_first t));
       press t "Revert";
       answered t "Three?" "Third.";
       told "the person's again" "Answer in verse.")
