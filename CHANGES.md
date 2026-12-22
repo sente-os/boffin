@@ -1,6 +1,13 @@
 # Changes
 
-## Unreleased
+## 0.2.3 (2026-12-22)
+
+A model is told plainly what to do, and the package links to its source.
+
+### Changed
+
+- The package names its repository on GitHub as its homepage first, which
+  HaikuDepot links to, and getsente.io second.
 
 ### Fixed
 
