@@ -1,13 +1,30 @@
 # Changes
 
-## 0.2.3 (2026-12-22)
+## 0.2.4 (2026-12-23)
 
-A model is told plainly what to do, and the package links to its source.
+The list of chats can be dragged, and holds the button for a new chat.
 
 ### Changed
 
-- The package names its repository on GitHub as its homepage first, which
-  HaikuDepot links to, and getsente.io second.
+- The list of chats can be made wider or narrower by the dotted line beside
+  it. Made too narrow for names, it folds to its icons, with a button on top
+  to open it again.
+- New chat is a button at the foot of the list of chats, no longer a pencil
+  beside the model.
+- The signs on Send, Stop, Download and Remove are Fluent's, as in Sente's
+  other apps.
+
+### Fixed
+
+- Boffin can be quit while one of its menus is open. It could crash.
+
+## 0.2.3 (2026-12-22)
+
+A model no longer signs what it writes for you as Boffin.
+
+### Changed
+
+- Boffin's link in HaikuDepot opens its page on GitHub, where its source is.
 
 ### Fixed
 
@@ -17,7 +34,7 @@ A model is told plainly what to do, and the package links to its source.
 
 ## 0.2.2 (2026-12-21)
 
-About names the version that is installed.
+About shows the version you have installed.
 
 ### Fixed
 
@@ -25,7 +42,7 @@ About names the version that is installed.
 
 ## 0.2.1 (2026-12-21)
 
-A model is not told the date before each chat.
+A model no longer greets you with the date.
 
 ### Fixed
 

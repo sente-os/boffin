@@ -222,8 +222,8 @@ let picker ~name ~enabled ~on_press () =
   />
 
 (* Send, a round button with an arrow up, or Stop, with a square, while an
-   answer is written: grey, framed and dark-signed as Haiku's buttons
-   are. *)
+   answer is written: grey, framed and dark-signed as Haiku's buttons are,
+   the signs Fluent's. *)
 type round = Send_it | Stop_it
 
 let round_button ~shown ~enabled ~on_press () =
@@ -240,39 +240,24 @@ let round_button ~shown ~enabled ~on_press () =
     Drawing.fill face (Drawing.circle c ~radius:(r -. 0.5))
     :: Drawing.stroke rim ~width:1. (Drawing.circle c ~radius:(r -. 0.5))
     ::
-    (match shown () with
-    | Send_it ->
-        let a = 0.36 *. em in
-        [
-          Drawing.stroke ~ends:Round ink ~width:(0.13 *. em)
-            [
-              Move_to { x = c.x; y = c.y +. a };
-              Line_to { x = c.x; y = c.y -. a };
-            ];
-          Drawing.stroke ~ends:Round ink ~width:(0.13 *. em)
-            [
-              Move_to { x = c.x -. a; y = c.y };
-              Line_to { x = c.x; y = c.y -. a };
-              Line_to { x = c.x +. a; y = c.y };
-            ];
-        ]
-    | Stop_it ->
-        let a = 0.26 *. em in
-        [
-          Drawing.fill ink
-            (Drawing.rounded ~radius:(0.08 *. em)
-               {
-                 left = c.x -. a;
-                 top = c.y -. a;
-                 right = c.x +. a;
-                 bottom = c.y +. a;
-               });
-        ])
-    @ [
-        Drawing.area
-          { left = 0.; top = 0.; right = width; bottom = height }
-          (shown ());
-      ]
+    (* Fluent's sign, an em square in the middle. *)
+    (let half = em /. 2. in
+     [
+       Sign.draw
+         (match shown () with Send_it -> Arrow_up | Stop_it -> Stop)
+         ink
+         {
+           left = c.x -. half;
+           top = c.y -. half;
+           right = c.x +. half;
+           bottom = c.y +. half;
+         };
+     ]
+     @ [
+         Drawing.area
+           { left = 0.; top = 0.; right = width; bottom = height }
+           (shown ());
+       ])
   in
   <Canvas
     width=2.
@@ -281,52 +266,6 @@ let round_button ~shown ~enabled ~on_press () =
     draw
     enabled=(enabled ())
     on_press
-  />
-
-(* New chat, a pencil on a page, flat as the picker is, lit while the
-   pointer is over it. *)
-let compose_button ~enabled ~on_press () =
-  let hovered, set_hovered = R.create_signal false in
-  let draw { Drawing.width; height; em; _ } =
-    let r = height /. 2. in
-    let c = { Drawing.x = width -. r; y = r } in
-    let ink =
-      if enabled () then Drawing.Document_text
-      else Mixed (Document, Document_text, 0.4)
-    in
-    let s = 0.44 *. em and line = 0.12 *. em in
-    (if R.get hovered && enabled () then
-       [
-         Drawing.fill
-           (Mixed (Document, Document_text, 0.07))
-           (Drawing.circle c ~radius:r);
-       ]
-     else [])
-    @ [
-        Drawing.stroke ~ends:Round ink ~width:line
-          [
-            Move_to { x = c.x -. (0.1 *. em); y = c.y -. s };
-            Line_to { x = c.x -. s; y = c.y -. s };
-            Line_to { x = c.x -. s; y = c.y +. s };
-            Line_to { x = c.x +. s; y = c.y +. s };
-            Line_to { x = c.x +. s; y = c.y +. (0.1 *. em) };
-          ];
-        Drawing.stroke ~ends:Round ink ~width:(1.4 *. line)
-          [
-            Move_to { x = c.x -. (0.08 *. em); y = c.y +. (0.08 *. em) };
-            Line_to { x = c.x +. s +. (0.1 *. em); y = c.y -. s -. (0.1 *. em) };
-          ];
-        Drawing.area { left = 0.; top = 0.; right = width; bottom = height } ();
-      ]
-  in
-  <Canvas
-    width=2.
-    height=(fun _ -> 2.)
-    grows=Canvas.Fixed
-    draw
-    enabled=(enabled ())
-    on_press
-    on_hover=(fun over -> R.set set_hovered (Option.is_some over))
   />
 
 (* A model being downloaded: the bytes fetched so far. *)
@@ -467,7 +406,14 @@ let settings_window ~folder ~icon ~installed ~refresh ~downloads ~note ~set_note
         <Show when_=(here () || Option.is_some (card ()).model)>
           (fun () ->
             <Icon_button
-              sign=(if here () then Sign.remove else Sign.download)
+              sign=(fun ~hovered size ->
+                     if here () then
+                       [
+                         Sign.centred Bin
+                           (Faded (Document_text, if hovered then 0.8 else 0.35))
+                           size;
+                       ]
+                     else [ Sign.centred Download Link size ])
               progress=(match (fetch_of (card ()).file, (card ()).model) with
                        | Some { fetched; _ }, Some m ->
                            Filled (Float.of_int fetched /. Float.of_int m.bytes)
@@ -1333,18 +1279,24 @@ let make ~mono_clock ~engine ~chats:(kept : chats) ~outside ~folder ~icon ~now
               />
             </Menu>;
           ]>
-    <Split weights=[ 0.; 1. ]>
-      <Frame width=(Between (15., 32.))>
-        <Sidebar
-          lines=(sidebar ())
-          selected=(fun (chat : Chats.t) ->
-                     match R.get current with
-                     | Some open_ -> String.equal open_.id chat.id
-                     | None -> false)
-          on_select=(fun chat -> if idle () then open_chat chat)
-          on_menu=chat_menu
-        />
-      </Frame>
+    <Row spacing=No_spacing>
+      <Sidebar
+        resizable=true
+        lines=(sidebar ())
+        selected=(fun (chat : Chats.t) ->
+                   match R.get current with
+                   | Some open_ -> String.equal open_.id chat.id
+                   | None -> false)
+        on_select=(fun chat -> if idle () then open_chat chat)
+        on_menu=chat_menu
+        foot=(<Frame width=Fill>
+                <Button
+                  enabled=(idle () && not (List.is_empty (R.get lines)))
+                  on_click=new_chat>
+                  "New chat"
+                </Button>
+              </Frame>)
+      />
       <Column margin=Window_spacing spacing=Default>
         <Frame width=Fill height=Fill>
           <Match value=(List.is_empty (R.get lines))>
@@ -1394,9 +1346,6 @@ let make ~mono_clock ~engine ~chats:(kept : chats) ~outside ~folder ~icon ~now
             <Column margin=Small spacing=Small>
               <Frame width=Fill>composer_field</Frame>
               <Row>
-                (compose_button ~enabled:idle
-                   ~on_press:(fun () -> new_chat ())
-                   ())
                 (picker
                    ~name:(fun () ->
                      match R.get chosen with
@@ -1427,7 +1376,7 @@ let make ~mono_clock ~engine ~chats:(kept : chats) ~outside ~folder ~icon ~now
           </Backdrop>
         </Column>
       </Column>
-    </Split>
+    </Row>
   </Window>;
   settings_window ~folder ~icon ~installed:files ~refresh ~downloads
     ~note:settings_note ~set_note:set_settings_note
