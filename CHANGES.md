@@ -1,6 +1,6 @@
 # Changes
 
-## 0.2.4 (2026-12-23)
+## 0.2.4 (2026-12-24)
 
 The list of chats can be dragged, and holds the button for a new chat.
 
@@ -13,6 +13,8 @@ The list of chats can be dragged, and holds the button for a new chat.
   beside the model.
 - The signs on Send, Stop, Download and Remove are Fluent's, as in Sente's
   other apps.
+- Its description in Bento and HaikuDepot is the one on its page at
+  getsente.io.
 
 ### Fixed
 
