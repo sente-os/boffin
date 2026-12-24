@@ -3,8 +3,8 @@
 **A local AI assistant for [Haiku](https://www.haiku-os.org).**
 
 Boffin lets you chat with Gemma, Llama, Qwen and other AI models on your own
-computer. Download the one you like, and from then on it needs no internet:
-nothing you write is sent anywhere.
+computer. Ask a question, translate text or get help with your writing, in
+private and without a subscription.
 
 [![ci](https://img.shields.io/github/actions/workflow/status/sente-os/boffin/ci.yml?branch=main&label=ci)](https://github.com/sente-os/boffin/actions/workflows/ci.yml)
 [![release](https://img.shields.io/github/v/release/sente-os/boffin?label=release)](https://github.com/sente-os/boffin/releases)
@@ -15,6 +15,7 @@ nothing you write is sent anywhere.
 
 ## Features
 
+- **No internet needed**: download a model, and from then on nothing you write is sent anywhere.
 - **Works with [Spotty](https://github.com/sente-os/spotty) out of the box**: press Alt+Space, ask, and read the answer right there.
 - **Your choice of model**: a small one answers sooner, a bigger one better.
 - **Answers the way you like them**: write your instructions once, and they hold in every chat.

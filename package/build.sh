@@ -1,8 +1,9 @@
 #!/bin/bash
 NAME=boffin VERSION=0.2.4 REVISION=1
 SUMMARY="A local AI assistant"
-DESCRIPTION="Chat with a language model that runs on your own computer, \
-offline. Other apps can use it too, through a shared system service."
+DESCRIPTION="Boffin lets you chat with Gemma, Llama, Qwen and other AI models \
+on your own computer. Ask a question, translate text or get help with your \
+writing, in private and without a subscription."
 LICENSE="MIT" COPYRIGHT="2026 Sente"
 HOMEPAGE="https://github.com/sente-os/boffin https://getsente.io"
 . "$(dirname "$0")/../lib.sh"
